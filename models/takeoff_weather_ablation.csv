@@ -1,0 +1,5 @@
+condition,n_flights,val_mae,val_rmse,gain_vs_no_change_pct
+Baseline 1: No-Change (delta = 0),3041312,12.0424,15.8007,0.0
+Baseline 2: Historical Route Mean,3041312,10.1923,14.6128,15.36
+Tuned GBT (Takeoff-Time Dest Weather),3041312,9.7986,13.8592,18.63
+Tuned GBT (Arrival-Time Dest Weather),3041312,9.773,13.8218,18.84

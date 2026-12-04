@@ -1,0 +1,5 @@
+wind_tier,n_flights,share_pct,mean_dep_delay,mean_arr_delay,mean_delta_delay,pct_early_gt_5,pct_late_gt_15,p90_delta_delay
+<5 m/s Calm,2134774,70.36,13.065,6.869,-6.197,58.2,5.86,10.0
+5-10 m/s Moderate,854230,28.15,14.221,9.165,-5.057,55.23,7.46,12.0
+10-15 m/s Strong,44470,1.47,20.793,18.373,-2.421,49.21,11.48,18.0
+>=15 m/s Gale,719,0.02,45.015,51.106,6.09,33.52,25.45,31.0
