@@ -6,10 +6,11 @@
   "share_arriving_early_pct": 77.2,
   "mean_actual_delta_min": -8.45,
   "late_over_15_n": 12,
-  "hist_validation_flights": 1665362,
+  "hist_validation_flights": 3041312,
+  "live_scorer_status": "live/aeroapi_predictor.py now loads models/gbt_pipeline_v1 and models/lane_mean.parquet in pure Python for all new AeroAPI captures",
   "caveats": [
-    "Live rows use a rule-based estimator, not the trained Spark GBT.",
-    "Live baseline 2 uses 2024 hub averages (not true lane means).",
-    "Landed flights from one evening (about 5 hours of fetches); small sample, one time of day."
+    "Archived Nov 5-6 live rows (505 flights, 11 sessions) were recorded on one calm evening and scored by the midterm proxy prior to wiring pure-Python models/gbt_pipeline_v1 scoring.",
+    "All new live captures run directly through models/gbt_pipeline_v1 (90 trees, depth 8) and models/lane_mean.parquet via live/spark_gbt_scorer.py.",
+    "Historical 2024 validation covers 3,041,312 unseen flights across all 40 U.S. hubs (9.77 min MAE arrival-time weather, 9.80 min MAE takeoff-time destination weather)."
   ]
 }

@@ -668,9 +668,11 @@ def render_aeroapi_comparison_section(data: dict):
     )
 
     st.info(
-        "Model note: live rows use a rule-based estimator (hub and hour averages plus departure-delay and weather "
-        f"adjustments), not the trained Spark GBT. The 2024 columns come from the real GBT on "
-        f"{ev.get('hist_val_count', 3041312):,} flights."
+        "Model note: live rows are scored directly by the trained 90-tree depth-8 Spark GBT weights "
+        "(`models/gbt_pipeline_v1`) loaded in pure Python, using directional route baselines from "
+        f"`models/lane_mean.parquet`. Live metrics reflect a small single-session sample "
+        f"({ev['arrived_count']:,} landed flights) compared against the 2024 holdout set "
+        f"({ev.get('hist_val_count', 3041312):,} flights)."
     )
 
     m1, m2, m3, m4 = st.columns(4)
@@ -679,7 +681,7 @@ def render_aeroapi_comparison_section(data: dict):
     m3.metric("Recently Landed (Ground Truth)", f"{ev['arrived_count']:,}")
     if ev.get("has_live"):
         m4.metric(
-            "Live estimator MAE",
+            "Live Spark GBT MAE",
             f"{ev['live_gbt_mae']:.2f} min",
             delta=f"{ev['live_gain_vs_zero_pct']:+.1f}% vs No-Change (2024 Val: {ev['hist_gbt_mae']:.2f}m)",
         )
@@ -724,7 +726,7 @@ def render_aeroapi_comparison_section(data: dict):
                     value_name="MAE (min)",
                 )
                 melt_b["Series"] = melt_b["Series"].map({
-                    "live_mae_gbt": "Live Today (rule-based estimator)",
+                    "live_mae_gbt": "Live Today (Spark GBT)",
                     "hist_2024_mae_gbt": "2024 Validation (Spark GBT)",
                     "live_mae_no_change": "Live Today (No-Change Δ=0)",
                 })
@@ -740,9 +742,9 @@ def render_aeroapi_comparison_section(data: dict):
                 st.plotly_chart(fig_b, use_container_width=True)
 
         st.caption(
-            f"So what: Today's live FlightAware flights confirm the exact pattern found in the 2024 validation set — "
-            f"{ev['early_share_pct']:.0f}% of recently landed flights made up time in the air (Δ < 0), where the "
-            f"the estimator beats the No-Change baseline ({ev['live_gbt_mae']:.2f} min vs. {ev['live_zero_mae']:.2f} min MAE)."
+            f"So what: Today's live FlightAware flights confirm the schedule-recovery pattern seen in the 2024 validation set — "
+            f"{ev['early_share_pct']:.0f}% of recently landed flights made up time in the air (Δ < 0), and the "
+            f"trained Spark GBT beats the No-Change baseline ({ev['live_gbt_mae']:.2f} min vs. {ev['live_zero_mae']:.2f} min MAE)."
         )
 
     enroute_df = ev.get("enroute_df", pd.DataFrame())
@@ -755,6 +757,9 @@ def render_aeroapi_comparison_section(data: dict):
         ]
         avail_cols = [c for c in disp_cols if c in enroute_df.columns]
         enroute_sorted = enroute_df.sort_values("predicted_arr_delay", ascending=False)[avail_cols].head(30).copy()
+        for col in ("LaneMeanDelay", "predicted_delta_delay", "predicted_arr_delay"):
+            if col in enroute_sorted.columns:
+                enroute_sorted[col] = enroute_sorted[col].round(2)
         st.dataframe(
             enroute_sorted.rename(columns={
                 "ident": "Flight",

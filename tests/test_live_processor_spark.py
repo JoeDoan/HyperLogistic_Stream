@@ -5,12 +5,15 @@ import sys
 from pathlib import Path
 from unittest.mock import MagicMock
 
+import numpy as np
 import pandas as pd
 import pytest
 
 pytest.importorskip("pyspark")
 
 ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 
 @pytest.fixture(scope="module")
@@ -235,4 +238,52 @@ def test_transform_faa_parses_hours_ranges_and_escalates_severity(lp, spark):
 
     assert out.loc["LAX", "delay_severity"] == 0
     assert bool(out.loc["LAX", "is_actionable"]) is False
+
+
+def test_python_gbt_scorer_matches_spark_pipeline_model(spark):
+    from pyspark.ml import PipelineModel
+
+    from live.spark_gbt_scorer import SparkGBTModel
+
+    model_dir = ROOT / "models" / "gbt_pipeline_v1"
+    py_model = SparkGBTModel.load(model_dir)
+    spark_model = PipelineModel.load(str(model_dir))
+
+    rng = np.random.default_rng(7)
+    n_rows = 30
+    X = np.column_stack([
+        rng.uniform(-15.0, 180.0, n_rows),
+        rng.uniform(150.0, 2700.0, n_rows),
+        rng.integers(0, 24, n_rows).astype(float),
+        rng.integers(0, 24, n_rows).astype(float),
+        rng.integers(1, 8, n_rows).astype(float),
+        rng.uniform(-14.0, 6.0, n_rows),
+        rng.uniform(0.0, 18.0, n_rows),
+        rng.uniform(400.0, 16093.0, n_rows),
+        rng.uniform(-12.0, 38.0, n_rows),
+        rng.uniform(80.0, 22000.0, n_rows),
+        rng.uniform(0.0, 18.0, n_rows),
+        rng.uniform(400.0, 16093.0, n_rows),
+        rng.uniform(80.0, 22000.0, n_rows),
+        rng.uniform(-12.0, 38.0, n_rows),
+    ])
+
+    root_feat_0 = int(py_model.trees[0].feature_idx[0])
+    root_thresh_0 = float(py_model.trees[0].threshold[0])
+    X[0, root_feat_0] = root_thresh_0
+    X[1, root_feat_0] = np.nextafter(root_thresh_0, np.inf)
+    X[2] = np.array([0.0, 800.0, 0.0, 23.0, 1.0, -6.0, 3.5, 9000.0, 15.0, 22000.0, 3.5, 9000.0, 22000.0, 15.0])
+    X[3] = np.array([95.0, 2400.0, 23.0, 4.0, 7.0, -2.5, 16.0, 600.0, -8.0, 150.0, 14.0, 800.0, 200.0, -5.0])
+
+    pdf = pd.DataFrame(X, columns=list(py_model.feature_names))
+    pdf.insert(0, "row_id", np.arange(n_rows, dtype=np.int64))
+
+    py_preds = py_model.predict_df(pdf)
+    sdf = spark.createDataFrame(pdf)
+    spark_rows = spark_model.transform(sdf).select("row_id", "prediction").orderBy("row_id").collect()
+    spark_preds = np.array([float(r["prediction"]) for r in spark_rows], dtype=np.float64)
+
+    assert len(spark_preds) == len(py_preds)
+    assert np.allclose(py_preds, spark_preds, atol=1e-9)
+
 
