@@ -10,7 +10,9 @@ from email.message import Message
 from pathlib import Path
 from unittest.mock import patch
 
+import numpy as np
 import pandas as pd
+import pyarrow.parquet as pq
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -19,8 +21,10 @@ for _p in (ROOT / "live", ROOT / "dashboard"):
         sys.path.insert(0, str(_p))
 
 import _common  # noqa: E402
+import aeroapi_predictor  # noqa: E402
 import live_producer  # noqa: E402
 import live_radar  # noqa: E402
+import spark_gbt_scorer  # noqa: E402
 
 
 MINI_HUBS = {
@@ -595,4 +599,170 @@ def test_live_producer_default_weather_interval_below_stale_threshold(capsys):
         live_producer.main()
     captured = capsys.readouterr().out
     assert "weather(120s)" in captured
+
+
+def _recursive_tree_predict(nodes_by_id: dict[int, dict], node_id: int, row: np.ndarray) -> float:
+    node = nodes_by_id[node_id]
+    if node["leftChild"] == -1:
+        return float(node["prediction"])
+    split = node["split"]
+    threshold = float(split["leftCategoriesOrThreshold"][0])
+    child_id = node["leftChild"] if float(row[split["featureIndex"]]) <= threshold else node["rightChild"]
+    return _recursive_tree_predict(nodes_by_id, child_id, row)
+
+
+def test_spark_gbt_scorer_loads_90_trees_and_matches_recursive_traversal():
+    model_dir = ROOT / "models" / "gbt_pipeline_v1"
+    model = spark_gbt_scorer.SparkGBTModel.load(model_dir)
+
+    assert model.num_trees == 90
+    assert model.max_depth == 8
+    assert list(model.feature_names) == aeroapi_predictor.FEATURE_COLS_14
+    assert spark_gbt_scorer.load_gbt_model(model_dir) is spark_gbt_scorer.load_gbt_model(model_dir)
+
+    gbt_stage = next(p for p in (model_dir / "stages").iterdir() if p.is_dir() and "GBT" in p.name)
+    weights = {
+        int(r["treeID"]): float(r["weights"])
+        for r in pq.read_table(gbt_stage / "treesMetadata").to_pylist()
+    }
+    raw_trees: dict[int, dict[int, dict]] = {}
+    for row in pq.read_table(gbt_stage / "data").to_pylist():
+        nd = row["nodeData"]
+        raw_trees.setdefault(int(row["treeID"]), {})[int(nd["id"])] = nd
+
+    root_feat = int(raw_trees[0][0]["split"]["featureIndex"])
+    root_thresh = float(raw_trees[0][0]["split"]["leftCategoriesOrThreshold"][0])
+
+    rng = np.random.default_rng(2026)
+    X = np.column_stack([
+        rng.uniform(-15.0, 140.0, 20),
+        rng.uniform(150.0, 2650.0, 20),
+        rng.integers(0, 24, 20).astype(float),
+        rng.integers(0, 24, 20).astype(float),
+        rng.integers(1, 8, 20).astype(float),
+        rng.uniform(-14.0, 4.0, 20),
+        rng.uniform(0.0, 18.0, 20),
+        rng.uniform(400.0, 16093.0, 20),
+        rng.uniform(-12.0, 38.0, 20),
+        rng.uniform(80.0, 22000.0, 20),
+        rng.uniform(0.0, 18.0, 20),
+        rng.uniform(400.0, 16093.0, 20),
+        rng.uniform(80.0, 22000.0, 20),
+        rng.uniform(-12.0, 38.0, 20),
+    ])
+    X[0, root_feat] = root_thresh
+    X[1, root_feat] = np.nextafter(root_thresh, np.inf)
+
+    manual_preds = np.array([
+        sum(weights[tid] * _recursive_tree_predict(raw_trees[tid], 0, row) for tid in range(len(weights)))
+        for row in X
+    ])
+
+    array_preds = model.predict_array(X)
+    df_preds = model.predict_df(pd.DataFrame(X, columns=list(model.feature_names)))
+
+    assert np.all(np.isfinite(array_preds))
+    assert np.allclose(array_preds, manual_preds, atol=1e-12, rtol=0.0)
+    assert np.allclose(df_preds, manual_preds, atol=1e-12, rtol=0.0)
+    assert len(model.predict_array(np.empty((0, 14)))) == 0
+
+    with pytest.raises(ValueError):
+        model.predict_array(np.zeros((2, 13)))
+    with pytest.raises(ValueError):
+        model.predict_df(pd.DataFrame({"DepDelay": [0.0]}))
+
+
+def test_aeroapi_predictor_uses_directional_lane_mean_and_real_spark_gbt():
+    lane_table = pq.read_table(ROOT / "models" / "lane_mean.parquet", columns=["Origin", "Dest", "LaneMeanDelay"])
+    lane_map = {
+        (str(o).upper(), str(d).upper()): float(v)
+        for o, d, v in zip(
+            lane_table.column("Origin").to_pylist(),
+            lane_table.column("Dest").to_pylist(),
+            lane_table.column("LaneMeanDelay").to_pylist(),
+        )
+    }
+    pair_ab = ("ATL", "JFK")
+    pair_ba = ("JFK", "ATL")
+    assert pair_ab in lane_map and pair_ba in lane_map
+    assert lane_map[pair_ab] != pytest.approx(lane_map[pair_ba])
+
+    flights = pd.DataFrame([
+        {
+            "flight_id": "F1",
+            "origin": "ATL",
+            "dest": "JFK",
+            "status_category": "arrived",
+            "dep_delay": 18.0,
+            "actual_delta_delay": -6.0,
+            "distance": 760.0,
+            "wheels_off_utc": "2026-11-05T18:15:00Z",
+            "crs_arr_time_utc": "2026-11-05T20:30:00Z",
+        },
+        {
+            "flight_id": "F2",
+            "origin": "JFK",
+            "dest": "ATL",
+            "status_category": "arrived",
+            "dep_delay": 5.0,
+            "actual_delta_delay": -4.0,
+            "distance": 760.0,
+            "wheels_off_utc": "2026-11-05T19:00:00Z",
+            "crs_arr_time_utc": "2026-11-05T21:30:00Z",
+        },
+        {
+            "flight_id": "F3",
+            "origin": "ZZZ",
+            "dest": "YYY",
+            "status_category": "enroute",
+            "dep_delay": 12.0,
+            "actual_delta_delay": None,
+            "distance": 900.0,
+            "wheels_off_utc": "2026-11-05T20:00:00Z",
+            "crs_arr_time_utc": "2026-11-05T22:15:00Z",
+        },
+    ])
+    weather = pd.DataFrame([
+        {"airport": "ATL", "wind_kmh": 14.4, "visibility_m": 16093.0, "temp_c": 18.0, "ceiling_m": 22000.0},
+        {"airport": "JFK", "wind_kmh": 21.6, "visibility_m": 12000.0, "temp_c": 11.0, "ceiling_m": 3000.0},
+    ])
+
+    scored = aeroapi_predictor.enrich_and_score_live_flights(flights, weather_df=weather)
+    by_id = scored.set_index("flight_id")
+
+    assert by_id.loc["F1", "LaneMeanDelay"] == pytest.approx(lane_map[pair_ab], abs=1e-9)
+    assert by_id.loc["F2", "LaneMeanDelay"] == pytest.approx(lane_map[pair_ba], abs=1e-9)
+    assert by_id.loc["F1", "pred_lane_mean"] == pytest.approx(lane_map[pair_ab], abs=1e-9)
+    assert np.isfinite(by_id.loc["F3", "LaneMeanDelay"])
+
+    expected_gbt = spark_gbt_scorer.load_gbt_model().predict_df(scored)
+    assert np.allclose(scored["predicted_delta_delay"].to_numpy(), expected_gbt, atol=1e-12)
+
+    ev = aeroapi_predictor.evaluate_live_vs_historical(scored)
+    assert ev["has_live"] is True
+    assert list(ev["comparison_table"]["Model"]) == [
+        "Baseline 1: Predict 0 (No Change)",
+        "Baseline 2: Historical Route Mean",
+        "Tuned Spark GBT (90 trees, depth 8)",
+    ]
+
+
+def test_spark_gbt_scorer_produces_finite_predictions_on_aeroapi_sample():
+    sample_path = ROOT / "data" / "live_samples" / "aeroapi_flights_20261106T021838Z.json"
+    if not sample_path.is_file():
+        pytest.skip("Bundled AeroAPI sample not present in data/live_samples")
+
+    flights = pd.DataFrame(json.loads(sample_path.read_text(encoding="utf-8")))
+    scored = aeroapi_predictor.enrich_and_score_live_flights(flights)
+
+    assert len(scored) == len(flights)
+    for col in ("LaneMeanDelay", "predicted_delta_delay", "predicted_arr_delay"):
+        vals = scored[col].to_numpy(dtype=float)
+        assert np.all(np.isfinite(vals))
+
+    ev = aeroapi_predictor.evaluate_live_vs_historical(scored)
+    assert ev["has_live"] is True
+    assert ev["arrived_count"] == 505
+    assert ev["live_gbt_mae"] < ev["live_zero_mae"]
+
 

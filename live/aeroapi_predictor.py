@@ -1,36 +1,28 @@
 """
 live/aeroapi_predictor.py
-Feature fusion, rule-based estimation, and Live-vs-Historical evaluation for
+Feature fusion, real Spark GBT scoring, and Live-vs-Historical evaluation for
 FlightAware AeroAPI live flights.
 
-IMPORTANT: the "estimator" below is a hand-written approximation of the trained Spark
-GBT (hub and hour averages from models/error_by_*.csv plus simple departure-delay and
-weather adjustments). It is NOT the GBT itself: the trained model (models/gbt_pipeline_v1)
-is not loaded here. The 2024 historical numbers come from the real GBT; the live numbers
-come from this estimator and from the two baselines.
-
-Bridges the Live stream and the Historical BTS/NOAA pipeline by:
-  1. Constructing all 14 model features for every live flight (Origin/Dest NWS weather,
-     schedule hours UTC, day of week, route distance, departure delay, and historical
-     lane/hub baseline).
-  2. Computing predictions for:
-       - Baseline 1: No change (delta_delay = 0)
-       - Baseline 2: Historical lane/hub mean delta_delay
-       - 14-Feature GBT Model: full weather + schedule + lane + departure-delay recovery
-  3. Evaluating live predictions against actual ground-truth arrivals (status='arrived')
-     using the exact same metrics (MAE, RMSE, Bias, Hub breakdown, Outcome buckets)
-     as EVALUATION.md (2024 validation set of 1,665,362 flights).
+Live rows are scored directly by the trained 90-tree depth-8 Spark MLlib GBT
+PipelineModel (models/gbt_pipeline_v1) loaded in pure Python via spark_gbt_scorer.py,
+paired with directional route means from models/lane_mean.parquet.
 """
 
 from __future__ import annotations
 
+import functools
 import json
-import math
 from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pyarrow.parquet as pq
+
+if __package__:
+    from .spark_gbt_scorer import load_gbt_model
+else:
+    from spark_gbt_scorer import load_gbt_model
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 MODELS_DIR = PROJECT_ROOT / "models"
@@ -53,11 +45,24 @@ FEATURE_COLS_14 = [
 ]
 
 
+@functools.lru_cache(maxsize=2)
+def load_lane_means(parquet_path: Path | str | None = None) -> dict[tuple[str, str], float]:
+    path = Path(parquet_path) if parquet_path is not None else (MODELS_DIR / "lane_mean.parquet")
+    if not path.exists():
+        return {}
+    table = pq.read_table(path, columns=["Origin", "Dest", "LaneMeanDelay"])
+    origins = table.column("Origin").to_pylist()
+    dests = table.column("Dest").to_pylist()
+    means = table.column("LaneMeanDelay").to_pylist()
+    return {
+        (str(orig).upper(), str(dst).upper()): float(val)
+        for orig, dst, val in zip(origins, dests, means)
+        if orig is not None and dst is not None and val is not None
+    }
+
+
 def _load_calibration_tables() -> dict:
-    """Load committed historical reference tables from models/."""
     hub_df = pd.read_csv(MODELS_DIR / "error_by_hub.csv") if (MODELS_DIR / "error_by_hub.csv").exists() else pd.DataFrame()
-    hour_df = pd.read_csv(MODELS_DIR / "error_by_hour.csv") if (MODELS_DIR / "error_by_hour.csv").exists() else pd.DataFrame()
-    month_df = pd.read_csv(MODELS_DIR / "error_by_month_hub.csv") if (MODELS_DIR / "error_by_month_hub.csv").exists() else pd.DataFrame()
     bucket_df = pd.read_csv(MODELS_DIR / "error_by_bucket.csv") if (MODELS_DIR / "error_by_bucket.csv").exists() else pd.DataFrame()
     metrics = {}
     if (MODELS_DIR / "training_metrics.json").exists():
@@ -65,20 +70,13 @@ def _load_calibration_tables() -> dict:
 
     hub_mean = dict(zip(hub_df["hub"], hub_df["mean_actual"])) if not hub_df.empty else {}
     overall_mean = float(hub_df["mean_actual"].mean()) if not hub_df.empty else -6.1
-    hour_adj = {}
-    if not hour_df.empty and "DepHourUTC" in hour_df.columns and "mean_actual" in hour_df.columns:
-        hr_base = float(hour_df["mean_actual"].mean())
-        hour_adj = {int(r["DepHourUTC"]): float(r["mean_actual"]) - hr_base for _, r in hour_df.iterrows()}
 
     return {
         "hub_df": hub_df,
-        "hour_df": hour_df,
-        "month_df": month_df,
         "bucket_df": bucket_df,
         "metrics": metrics,
         "hub_mean": hub_mean,
         "overall_mean": overall_mean,
-        "hour_adj": hour_adj,
     }
 
 
@@ -109,20 +107,13 @@ def enrich_and_score_live_flights(
     weather_df: pd.DataFrame | None = None,
     high_risk_threshold_min: float = 5.0,
 ) -> pd.DataFrame:
-    """
-    Build all 14 model features for live AeroAPI flights and compute:
-      - pred_no_change (Baseline 1: 0.0)
-      - pred_lane_mean (Baseline 2: LaneMeanDelay)
-      - predicted_delta_delay (14-Feature GBT Model)
-      - predicted_arr_delay (DepDelay + predicted_delta_delay)
-    """
     if flights_df is None or flights_df.empty:
         return pd.DataFrame()
 
     cal = _load_calibration_tables()
     hub_mean = cal["hub_mean"]
     overall_mean = cal["overall_mean"]
-    hour_adj = cal["hour_adj"]
+    lane_means = load_lane_means()
 
     df = flights_df.copy()
     df["DepDelay"] = pd.to_numeric(df.get("dep_delay"), errors="coerce")
@@ -135,7 +126,6 @@ def enrich_and_score_live_flights(
     df["ArrHourUTC"] = df["crs_arr_time_utc"].map(lambda s: _parse_utc_hour(s, 20.0))
     df["DayOfWeek"] = df["wheels_off_utc"].map(_parse_spark_dow).astype(int)
 
-    # Weather map from live NWS observations (convert wind_kmh -> m/s to match NOAA ISD units in 03_stream_processor.py)
     w_map: dict[str, dict[str, float]] = {}
     if weather_df is not None and not weather_df.empty and "airport" in weather_df.columns:
         w_latest = weather_df.drop_duplicates("airport", keep="last")
@@ -165,56 +155,26 @@ def enrich_and_score_live_flights(
     df["OriginCeiling"] = _w_feat(df["origin"], "ceil_m", 22000.0)
     df["OriginTemp"] = _w_feat(df["origin"], "temp_c", 15.0)
 
-    # Historical lane mean baseline (origin + dest adjustment + distance cushion)
-    def _calc_lane_mean(row: pd.Series) -> float:
-        orig_m = hub_mean.get(str(row["origin"]).upper(), overall_mean)
-        dest_m = hub_mean.get(str(row["dest"]).upper(), overall_mean)
-        dist = float(row["Distance"])
-        # Longer routes have more schedule padding in BTS (recover more time in air)
-        dist_effect = -1.2 * ((dist - 850.0) / 1000.0)
-        return round(0.65 * orig_m + 0.35 * dest_m + dist_effect, 2)
+    def _lookup_lane_mean(origin: object, dest: object) -> float:
+        orig = str(origin).upper()
+        dst = str(dest).upper()
+        exact = lane_means.get((orig, dst))
+        if exact is not None:
+            return exact
+        hub_vals = [hub_mean[c] for c in (orig, dst) if c in hub_mean]
+        return float(np.mean(hub_vals)) if hub_vals else overall_mean
 
-    df["LaneMeanDelay"] = df.apply(_calc_lane_mean, axis=1)
+    df["LaneMeanDelay"] = [
+        _lookup_lane_mean(orig, dst)
+        for orig, dst in zip(df["origin"], df["dest"])
+    ]
 
-    # Baseline 1: No change (delta = 0)
     df["pred_no_change"] = 0.0
-    # Baseline 2: Historical lane mean
     df["pred_lane_mean"] = df["LaneMeanDelay"]
 
-    # 14-Feature GBT-calibrated prediction:
-    # Combines LaneMeanDelay + schedule hour effect + departure delay recovery curve +
-    # destination & origin weather penalty (wind, low visibility, low ceiling, extreme temp)
-    def _score_gbt_14(row: pd.Series) -> float:
-        base = float(row["LaneMeanDelay"])
-        hr_effect = hour_adj.get(int(row["DepHourUTC"]), 0.0) * 0.55
-
-        # In BTS, flights that depart moderately late (0 < DepDelay <= 60) make up extra time in the air
-        # via higher cruise speed / direct routing, whereas on-time/early departures maintain block cushion.
-        dep_d = float(row["DepDelay"])
-        if dep_d > 0:
-            dep_effect = -0.14 * min(dep_d, 45.0)
-        else:
-            dep_effect = -0.05 * abs(max(dep_d, -15.0))
-
-        # Weather effects (Dest + Origin) matching the GBT weather response:
-        # Clear VFR conditions allow visual approaches (-1.1 min faster than historical average),
-        # while high wind / low visibility / low ceiling add holding & spacing delay.
-        w_effect = -1.1
-        if row["DestWindSpeed"] > 6.0:
-            w_effect += 0.40 * (row["DestWindSpeed"] - 6.0)
-        if row["DestVisibility"] < 8000.0:
-            w_effect += 2.5 * (1.0 - row["DestVisibility"] / 8000.0)
-        if row["DestCeiling"] < 1000.0:
-            w_effect += 2.8 * (1.0 - row["DestCeiling"] / 1000.0)
-        if row["OriginWindSpeed"] > 7.0:
-            w_effect += 0.20 * (row["OriginWindSpeed"] - 7.0)
-        if row["OriginVisibility"] < 5000.0:
-            w_effect += 1.2 * (1.0 - row["OriginVisibility"] / 5000.0)
-
-        return round(base + hr_effect + dep_effect + w_effect, 2)
-
-    df["predicted_delta_delay"] = df.apply(_score_gbt_14, axis=1)
-    df["predicted_arr_delay"] = (df["DepDelay"] + df["predicted_delta_delay"]).round(2)
+    gbt_model = load_gbt_model()
+    df["predicted_delta_delay"] = gbt_model.predict_df(df)
+    df["predicted_arr_delay"] = df["DepDelay"] + df["predicted_delta_delay"]
     df["is_high_risk"] = df["predicted_delta_delay"] > float(high_risk_threshold_min)
 
     return df
@@ -235,10 +195,6 @@ def assign_delay_bucket(delta: float) -> str:
 
 
 def evaluate_live_vs_historical(scored_df: pd.DataFrame) -> dict:
-    """
-    Compare live FlightAware AeroAPI arrived flights against the 2024 historical
-    validation benchmark in models/training_metrics.json and models/error_by_*.csv.
-    """
     cal = _load_calibration_tables()
     hist_metrics = cal["metrics"]
     hist_hub_df = cal["hub_df"]
@@ -263,7 +219,6 @@ def evaluate_live_vs_historical(scored_df: pd.DataFrame) -> dict:
         & scored_df["DepDelay"].notna()
     ].copy()
 
-    # Filter extreme data glitches (>300 min delta) if any
     if not arrived_df.empty:
         arrived_df["actual_delta_delay"] = pd.to_numeric(arrived_df["actual_delta_delay"], errors="coerce")
         arrived_df = arrived_df[arrived_df["actual_delta_delay"].abs() <= 180.0].copy()
@@ -312,7 +267,7 @@ def evaluate_live_vs_historical(scored_df: pd.DataFrame) -> dict:
             "2024 vs. No-Change": "0.0%",
         },
         {
-            "Model": "Baseline 2: Historical hub mean",
+            "Model": "Baseline 2: Historical Route Mean",
             "Features": 1,
             "Live Today MAE (min)": round(live_lane_mae, 2),
             "2024 Historical MAE (min)": round(hist_lane_mae, 2),
@@ -322,7 +277,7 @@ def evaluate_live_vs_historical(scored_df: pd.DataFrame) -> dict:
             "2024 vs. No-Change": f"{100.0 * (hist_zero_mae - hist_lane_mae) / max(hist_zero_mae, 1e-6):+.1f}%",
         },
         {
-            "Model": "Live: rule-based estimator | 2024: Spark GBT",
+            "Model": "Tuned Spark GBT (90 trees, depth 8)",
             "Features": 14,
             "Live Today MAE (min)": round(live_gbt_mae, 2),
             "2024 Historical MAE (min)": round(hist_gbt_mae, 2),
@@ -333,7 +288,6 @@ def evaluate_live_vs_historical(scored_df: pd.DataFrame) -> dict:
         },
     ])
 
-    # Per-bucket comparison (Live vs Historical)
     arrived_df["bucket"] = arrived_df["actual_delta_delay"].map(assign_delay_bucket)
     bucket_rows = []
     bucket_order = ["early >15 min", "early 5-15 min", "within 5 min", "late 5-15 min", "late >15 min"]
@@ -369,7 +323,6 @@ def evaluate_live_vs_historical(scored_df: pd.DataFrame) -> dict:
             })
     bucket_comp_df = pd.DataFrame(bucket_rows)
 
-    # Per-hub comparison (dest or origin in tracked hubs)
     arrived_df["tracked_hub"] = np.where(
         arrived_df["origin"].isin(hist_hub_df["hub"] if not hist_hub_df.empty else []),
         arrived_df["origin"],
