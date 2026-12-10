@@ -1,0 +1,1068 @@
+{
+  "event_date": "2026-11-13",
+  "haversine_radius_km": 100.0,
+  "hub_count": 40,
+  "source_files": [
+    "data/live_recordings/live_session_20261113T151832Z.jsonl",
+    "data/live_recordings/live_session_20261113T231609Z.jsonl"
+  ],
+  "airspace_drop_comparisons": {
+    "opening_to_opening_nearby_100km": {
+      "before": 2611,
+      "after": 533,
+      "abs_drop": 2078,
+      "drop_pct": 79.59,
+      "before_utc": "2026-11-13T15:18:33+00:00",
+      "after_utc": "2026-11-13T23:16:10+00:00"
+    },
+    "opening_to_opening_us_airborne": {
+      "before": 5923,
+      "after": 1278,
+      "abs_drop": 4645,
+      "drop_pct": 78.42,
+      "before_utc": "2026-11-13T15:18:33+00:00",
+      "after_utc": "2026-11-13T23:16:10+00:00"
+    },
+    "peak_to_trough_nearby_100km": {
+      "before": 3054,
+      "after": 436,
+      "abs_drop": 2618,
+      "drop_pct": 85.72,
+      "before_utc": "2026-11-13T18:58:15+00:00",
+      "after_utc": "2026-11-13T23:46:09+00:00"
+    },
+    "opening_to_trough_nearby_100km": {
+      "before": 2611,
+      "after": 436,
+      "abs_drop": 2175,
+      "drop_pct": 83.3,
+      "before_utc": "2026-11-13T15:18:33+00:00",
+      "after_utc": "2026-11-13T23:46:09+00:00"
+    }
+  },
+  "outage_session_faa_hub_events": [
+    {
+      "hub": "EWR",
+      "hub_name": "Newark Liberty",
+      "first_seen_utc": "2026-11-13T23:24:09+00:00",
+      "last_seen_utc": "2026-11-13T23:47:09+00:00",
+      "poll_count": 4,
+      "row_count": 4,
+      "delay_types": [
+        "General Arrival/Departure Delay Info"
+      ],
+      "reasons": [
+        "EQ:FAA"
+      ],
+      "peak_faa_utc": "2026-11-13T23:47:09+00:00",
+      "peak_delay_type": "General Arrival/Departure Delay Info",
+      "peak_reason": "EQ:FAA",
+      "peak_raw_avg": null,
+      "peak_raw_min": "3 hours and 1 minute",
+      "peak_raw_max": "3 hours and 15 minutes",
+      "max_avg_delay_min": 188.0,
+      "max_faa_severity": 3,
+      "weather_category_at_opening": "MVFR",
+      "weather_severity_at_opening": 1,
+      "hub_stress_at_opening": 4,
+      "stress_label_at_opening": "Strained",
+      "weather_category_at_peak_faa": "MVFR",
+      "weather_severity_at_peak_faa": 1,
+      "hub_stress_at_peak_faa": 4,
+      "stress_label_at_peak_faa": "Strained",
+      "max_hub_stress_in_session": 4,
+      "max_stress_label_in_session": "Strained",
+      "programs_observed": [
+        {
+          "delay_type": "General Arrival/Departure Delay Info",
+          "reason": "EQ:FAA",
+          "avg": null,
+          "min": "2 hours and 46 minutes",
+          "max": "3 hours",
+          "avg_delay_min": 173.0,
+          "delay_severity": 3
+        },
+        {
+          "delay_type": "General Arrival/Departure Delay Info",
+          "reason": "EQ:FAA",
+          "avg": null,
+          "min": "3 hours and 1 minute",
+          "max": "3 hours and 15 minutes",
+          "avg_delay_min": 188.0,
+          "delay_severity": 3
+        }
+      ]
+    },
+    {
+      "hub": "ORD",
+      "hub_name": "Chicago O'Hare",
+      "first_seen_utc": "2026-11-13T23:16:09+00:00",
+      "last_seen_utc": "2026-11-13T23:25:09+00:00",
+      "poll_count": 10,
+      "row_count": 10,
+      "delay_types": [
+        "General Arrival/Departure Delay Info"
+      ],
+      "reasons": [
+        "EQ:FAA"
+      ],
+      "peak_faa_utc": "2026-11-13T23:25:09+00:00",
+      "peak_delay_type": "General Arrival/Departure Delay Info",
+      "peak_reason": "EQ:FAA",
+      "peak_raw_avg": null,
+      "peak_raw_min": "3 hours and 1 minute",
+      "peak_raw_max": "3 hours and 15 minutes",
+      "max_avg_delay_min": 188.0,
+      "max_faa_severity": 3,
+      "weather_category_at_opening": "VFR",
+      "weather_severity_at_opening": 0,
+      "hub_stress_at_opening": 3,
+      "stress_label_at_opening": "Strained",
+      "weather_category_at_peak_faa": "VFR",
+      "weather_severity_at_peak_faa": 0,
+      "hub_stress_at_peak_faa": 3,
+      "stress_label_at_peak_faa": "Strained",
+      "max_hub_stress_in_session": 3,
+      "max_stress_label_in_session": "Strained",
+      "programs_observed": [
+        {
+          "delay_type": "General Arrival/Departure Delay Info",
+          "reason": "EQ:FAA",
+          "avg": null,
+          "min": "3 hours and 1 minute",
+          "max": "3 hours and 15 minutes",
+          "avg_delay_min": 188.0,
+          "delay_severity": 3
+        }
+      ]
+    },
+    {
+      "hub": "IAH",
+      "hub_name": "Houston",
+      "first_seen_utc": "2026-11-13T23:19:09+00:00",
+      "last_seen_utc": "2026-11-13T23:47:09+00:00",
+      "poll_count": 23,
+      "row_count": 23,
+      "delay_types": [
+        "General Arrival/Departure Delay Info"
+      ],
+      "reasons": [
+        "TM Initiatives:STOP:EQ"
+      ],
+      "peak_faa_utc": "2026-11-13T23:47:09+00:00",
+      "peak_delay_type": "General Arrival/Departure Delay Info",
+      "peak_reason": "TM Initiatives:STOP:EQ",
+      "peak_raw_avg": null,
+      "peak_raw_min": "2 hours and 46 minutes",
+      "peak_raw_max": "3 hours",
+      "max_avg_delay_min": 173.0,
+      "max_faa_severity": 3,
+      "weather_category_at_opening": "VFR",
+      "weather_severity_at_opening": 0,
+      "hub_stress_at_opening": 3,
+      "stress_label_at_opening": "Strained",
+      "weather_category_at_peak_faa": "VFR",
+      "weather_severity_at_peak_faa": 0,
+      "hub_stress_at_peak_faa": 3,
+      "stress_label_at_peak_faa": "Strained",
+      "max_hub_stress_in_session": 3,
+      "max_stress_label_in_session": "Strained",
+      "programs_observed": [
+        {
+          "delay_type": "General Arrival/Departure Delay Info",
+          "reason": "TM Initiatives:STOP:EQ",
+          "avg": null,
+          "min": "2 hours and 31 minutes",
+          "max": "2 hours and 45 minutes",
+          "avg_delay_min": 158.0,
+          "delay_severity": 3
+        },
+        {
+          "delay_type": "General Arrival/Departure Delay Info",
+          "reason": "TM Initiatives:STOP:EQ",
+          "avg": null,
+          "min": "2 hours and 46 minutes",
+          "max": "3 hours",
+          "avg_delay_min": 173.0,
+          "delay_severity": 3
+        }
+      ]
+    },
+    {
+      "hub": "SFO",
+      "hub_name": "San Francisco",
+      "first_seen_utc": "2026-11-13T23:16:09+00:00",
+      "last_seen_utc": "2026-11-13T23:47:09+00:00",
+      "poll_count": 32,
+      "row_count": 32,
+      "delay_types": [
+        "Ground Delay Programs"
+      ],
+      "reasons": [
+        "wind"
+      ],
+      "peak_faa_utc": "2026-11-13T23:47:09+00:00",
+      "peak_delay_type": "Ground Delay Programs",
+      "peak_reason": "wind",
+      "peak_raw_avg": "2 hours and 18 minutes",
+      "peak_raw_min": null,
+      "peak_raw_max": "11 hours and 30 minutes",
+      "max_avg_delay_min": 138.0,
+      "max_faa_severity": 3,
+      "weather_category_at_opening": "VFR",
+      "weather_severity_at_opening": 0,
+      "hub_stress_at_opening": 3,
+      "stress_label_at_opening": "Strained",
+      "weather_category_at_peak_faa": "VFR",
+      "weather_severity_at_peak_faa": 0,
+      "hub_stress_at_peak_faa": 3,
+      "stress_label_at_peak_faa": "Strained",
+      "max_hub_stress_in_session": 3,
+      "max_stress_label_in_session": "Strained",
+      "programs_observed": [
+        {
+          "delay_type": "Ground Delay Programs",
+          "reason": "wind",
+          "avg": "2 hours and 18 minutes",
+          "min": null,
+          "max": "11 hours and 30 minutes",
+          "avg_delay_min": 138.0,
+          "delay_severity": 3
+        }
+      ]
+    },
+    {
+      "hub": "SAN",
+      "hub_name": "San Diego",
+      "first_seen_utc": "2026-11-13T23:16:09+00:00",
+      "last_seen_utc": "2026-11-13T23:47:09+00:00",
+      "poll_count": 32,
+      "row_count": 32,
+      "delay_types": [
+        "Ground Delay Programs"
+      ],
+      "reasons": [
+        "airport volume"
+      ],
+      "peak_faa_utc": "2026-11-13T23:47:09+00:00",
+      "peak_delay_type": "Ground Delay Programs",
+      "peak_reason": "airport volume",
+      "peak_raw_avg": "34 minutes",
+      "peak_raw_min": null,
+      "peak_raw_max": "1 hour and 21 minutes",
+      "max_avg_delay_min": 34.0,
+      "max_faa_severity": 2,
+      "weather_category_at_opening": "VFR",
+      "weather_severity_at_opening": 0,
+      "hub_stress_at_opening": 2,
+      "stress_label_at_opening": "Watch",
+      "weather_category_at_peak_faa": "IFR",
+      "weather_severity_at_peak_faa": 2,
+      "hub_stress_at_peak_faa": 4,
+      "stress_label_at_peak_faa": "Strained",
+      "max_hub_stress_in_session": 4,
+      "max_stress_label_in_session": "Strained",
+      "programs_observed": [
+        {
+          "delay_type": "Ground Delay Programs",
+          "reason": "airport volume",
+          "avg": "34 minutes",
+          "min": null,
+          "max": "1 hour and 21 minutes",
+          "avg_delay_min": 34.0,
+          "delay_severity": 2
+        }
+      ]
+    },
+    {
+      "hub": "BOS",
+      "hub_name": "Boston Logan",
+      "first_seen_utc": "2026-11-13T23:16:09+00:00",
+      "last_seen_utc": "2026-11-13T23:47:09+00:00",
+      "poll_count": 32,
+      "row_count": 32,
+      "delay_types": [
+        "Ground Delay Programs"
+      ],
+      "reasons": [
+        "airport volume"
+      ],
+      "peak_faa_utc": "2026-11-13T23:47:09+00:00",
+      "peak_delay_type": "Ground Delay Programs",
+      "peak_reason": "airport volume",
+      "peak_raw_avg": "26 minutes",
+      "peak_raw_min": null,
+      "peak_raw_max": "1 hour and 43 minutes",
+      "max_avg_delay_min": 26.0,
+      "max_faa_severity": 2,
+      "weather_category_at_opening": "VFR",
+      "weather_severity_at_opening": 0,
+      "hub_stress_at_opening": 2,
+      "stress_label_at_opening": "Watch",
+      "weather_category_at_peak_faa": "VFR",
+      "weather_severity_at_peak_faa": 0,
+      "hub_stress_at_peak_faa": 2,
+      "stress_label_at_peak_faa": "Watch",
+      "max_hub_stress_in_session": 2,
+      "max_stress_label_in_session": "Watch",
+      "programs_observed": [
+        {
+          "delay_type": "Ground Delay Programs",
+          "reason": "airport volume",
+          "avg": "26 minutes",
+          "min": null,
+          "max": "1 hour and 43 minutes",
+          "avg_delay_min": 26.0,
+          "delay_severity": 2
+        }
+      ]
+    }
+  ],
+  "pre_outage_session_faa_hub_events": [
+    {
+      "hub": "SFO",
+      "hub_name": "San Francisco",
+      "first_seen_utc": "2026-11-13T15:18:32+00:00",
+      "last_seen_utc": "2026-11-13T20:43:58+00:00",
+      "poll_count": 41,
+      "row_count": 64,
+      "delay_types": [
+        "General Arrival/Departure Delay Info",
+        "Ground Delay Programs",
+        "Ground Stop Programs"
+      ],
+      "reasons": [
+        "WX:Wind",
+        "wind"
+      ],
+      "peak_faa_utc": "2026-11-13T20:43:58+00:00",
+      "peak_delay_type": "Ground Delay Programs",
+      "peak_reason": "wind",
+      "peak_raw_avg": "2 hours and 18 minutes",
+      "peak_raw_min": null,
+      "peak_raw_max": "11 hours and 30 minutes",
+      "max_avg_delay_min": 138.0,
+      "max_faa_severity": 3,
+      "weather_category_at_opening": "VFR",
+      "weather_severity_at_opening": 0,
+      "hub_stress_at_opening": 3,
+      "stress_label_at_opening": "Strained",
+      "weather_category_at_peak_faa": "IFR",
+      "weather_severity_at_peak_faa": 2,
+      "hub_stress_at_peak_faa": 5,
+      "stress_label_at_peak_faa": "Severe",
+      "max_hub_stress_in_session": 5,
+      "max_stress_label_in_session": "Severe",
+      "programs_observed": [
+        {
+          "delay_type": "Ground Stop Programs",
+          "reason": "wind",
+          "avg": null,
+          "min": null,
+          "max": null,
+          "avg_delay_min": null,
+          "delay_severity": 3
+        },
+        {
+          "delay_type": "Ground Delay Programs",
+          "reason": "wind",
+          "avg": "1 hour and 24 minutes",
+          "min": null,
+          "max": "2 hours and 28 minutes",
+          "avg_delay_min": 84.0,
+          "delay_severity": 2
+        },
+        {
+          "delay_type": "Ground Delay Programs",
+          "reason": "wind",
+          "avg": "2 hours and 9 minutes",
+          "min": null,
+          "max": "11 hours and 30 minutes",
+          "avg_delay_min": 129.0,
+          "delay_severity": 3
+        },
+        {
+          "delay_type": "General Arrival/Departure Delay Info",
+          "reason": "WX:Wind",
+          "avg": null,
+          "min": "31 minutes",
+          "max": "45 minutes",
+          "avg_delay_min": 38.0,
+          "delay_severity": 1
+        },
+        {
+          "delay_type": "Ground Delay Programs",
+          "reason": "wind",
+          "avg": "2 hours and 18 minutes",
+          "min": null,
+          "max": "11 hours and 30 minutes",
+          "avg_delay_min": 138.0,
+          "delay_severity": 3
+        }
+      ]
+    },
+    {
+      "hub": "MIA",
+      "hub_name": "Miami",
+      "first_seen_utc": "2026-11-13T15:25:32+00:00",
+      "last_seen_utc": "2026-11-13T19:34:07+00:00",
+      "poll_count": 31,
+      "row_count": 33,
+      "delay_types": [
+        "General Arrival/Departure Delay Info"
+      ],
+      "reasons": [
+        "TM Initiatives:MIT:VOL"
+      ],
+      "peak_faa_utc": "2026-11-13T19:34:07+00:00",
+      "peak_delay_type": "General Arrival/Departure Delay Info",
+      "peak_reason": "TM Initiatives:MIT:VOL",
+      "peak_raw_avg": null,
+      "peak_raw_min": "1 hour and 1 minute",
+      "peak_raw_max": "1 hour and 15 minutes",
+      "max_avg_delay_min": 68.0,
+      "max_faa_severity": 2,
+      "weather_category_at_opening": "VFR",
+      "weather_severity_at_opening": 0,
+      "hub_stress_at_opening": 2,
+      "stress_label_at_opening": "Watch",
+      "weather_category_at_peak_faa": "VFR",
+      "weather_severity_at_peak_faa": 0,
+      "hub_stress_at_peak_faa": 2,
+      "stress_label_at_peak_faa": "Watch",
+      "max_hub_stress_in_session": 2,
+      "max_stress_label_in_session": "Watch",
+      "programs_observed": [
+        {
+          "delay_type": "General Arrival/Departure Delay Info",
+          "reason": "TM Initiatives:MIT:VOL",
+          "avg": null,
+          "min": "16 minutes",
+          "max": "30 minutes",
+          "avg_delay_min": 23.0,
+          "delay_severity": 1
+        },
+        {
+          "delay_type": "General Arrival/Departure Delay Info",
+          "reason": "TM Initiatives:MIT:VOL",
+          "avg": null,
+          "min": "46 minutes",
+          "max": "1 hour",
+          "avg_delay_min": 53.0,
+          "delay_severity": 2
+        },
+        {
+          "delay_type": "General Arrival/Departure Delay Info",
+          "reason": "TM Initiatives:MIT:VOL",
+          "avg": null,
+          "min": "30 minutes",
+          "max": "44 minutes",
+          "avg_delay_min": 37.0,
+          "delay_severity": 1
+        },
+        {
+          "delay_type": "General Arrival/Departure Delay Info",
+          "reason": "TM Initiatives:MIT:VOL",
+          "avg": null,
+          "min": "1 hour and 1 minute",
+          "max": "1 hour and 15 minutes",
+          "avg_delay_min": 68.0,
+          "delay_severity": 2
+        }
+      ]
+    },
+    {
+      "hub": "SAN",
+      "hub_name": "San Diego",
+      "first_seen_utc": "2026-11-13T15:18:32+00:00",
+      "last_seen_utc": "2026-11-13T20:43:58+00:00",
+      "poll_count": 41,
+      "row_count": 44,
+      "delay_types": [
+        "General Arrival/Departure Delay Info",
+        "Ground Delay Programs"
+      ],
+      "reasons": [
+        "VOL:Volume",
+        "airport volume"
+      ],
+      "peak_faa_utc": "2026-11-13T20:43:58+00:00",
+      "peak_delay_type": "Ground Delay Programs",
+      "peak_reason": "airport volume",
+      "peak_raw_avg": "34 minutes",
+      "peak_raw_min": null,
+      "peak_raw_max": "1 hour and 21 minutes",
+      "max_avg_delay_min": 34.0,
+      "max_faa_severity": 2,
+      "weather_category_at_opening": "VFR",
+      "weather_severity_at_opening": 0,
+      "hub_stress_at_opening": 2,
+      "stress_label_at_opening": "Watch",
+      "weather_category_at_peak_faa": "VFR",
+      "weather_severity_at_peak_faa": 0,
+      "hub_stress_at_peak_faa": 2,
+      "stress_label_at_peak_faa": "Watch",
+      "max_hub_stress_in_session": 2,
+      "max_stress_label_in_session": "Watch",
+      "programs_observed": [
+        {
+          "delay_type": "Ground Delay Programs",
+          "reason": "airport volume",
+          "avg": "34 minutes",
+          "min": null,
+          "max": "1 hour and 21 minutes",
+          "avg_delay_min": 34.0,
+          "delay_severity": 2
+        },
+        {
+          "delay_type": "General Arrival/Departure Delay Info",
+          "reason": "VOL:Volume",
+          "avg": null,
+          "min": "16 minutes",
+          "max": "30 minutes",
+          "avg_delay_min": 23.0,
+          "delay_severity": 1
+        }
+      ]
+    },
+    {
+      "hub": "BOS",
+      "hub_name": "Boston Logan",
+      "first_seen_utc": "2026-11-13T16:32:56+00:00",
+      "last_seen_utc": "2026-11-13T20:43:58+00:00",
+      "poll_count": 27,
+      "row_count": 29,
+      "delay_types": [
+        "Ground Delay Programs"
+      ],
+      "reasons": [
+        "airport volume"
+      ],
+      "peak_faa_utc": "2026-11-13T20:43:58+00:00",
+      "peak_delay_type": "Ground Delay Programs",
+      "peak_reason": "airport volume",
+      "peak_raw_avg": "26 minutes",
+      "peak_raw_min": null,
+      "peak_raw_max": "1 hour and 43 minutes",
+      "max_avg_delay_min": 26.0,
+      "max_faa_severity": 2,
+      "weather_category_at_opening": "MVFR",
+      "weather_severity_at_opening": 1,
+      "hub_stress_at_opening": 3,
+      "stress_label_at_opening": "Strained",
+      "weather_category_at_peak_faa": "VFR",
+      "weather_severity_at_peak_faa": 0,
+      "hub_stress_at_peak_faa": 2,
+      "stress_label_at_peak_faa": "Watch",
+      "max_hub_stress_in_session": 3,
+      "max_stress_label_in_session": "Strained",
+      "programs_observed": [
+        {
+          "delay_type": "Ground Delay Programs",
+          "reason": "airport volume",
+          "avg": "26 minutes",
+          "min": null,
+          "max": "1 hour and 43 minutes",
+          "avg_delay_min": 26.0,
+          "delay_severity": 2
+        }
+      ]
+    },
+    {
+      "hub": "EWR",
+      "hub_name": "Newark Liberty",
+      "first_seen_utc": "2026-11-13T17:31:25+00:00",
+      "last_seen_utc": "2026-11-13T19:34:07+00:00",
+      "poll_count": 7,
+      "row_count": 7,
+      "delay_types": [
+        "Ground Stop Programs"
+      ],
+      "reasons": [
+        "airport volume"
+      ],
+      "peak_faa_utc": "2026-11-13T19:34:07+00:00",
+      "peak_delay_type": "Ground Stop Programs",
+      "peak_reason": "airport volume",
+      "peak_raw_avg": null,
+      "peak_raw_min": null,
+      "peak_raw_max": null,
+      "max_avg_delay_min": null,
+      "max_faa_severity": 3,
+      "weather_category_at_opening": "VFR",
+      "weather_severity_at_opening": 0,
+      "hub_stress_at_opening": 3,
+      "stress_label_at_opening": "Strained",
+      "weather_category_at_peak_faa": "MVFR",
+      "weather_severity_at_peak_faa": 1,
+      "hub_stress_at_peak_faa": 4,
+      "stress_label_at_peak_faa": "Strained",
+      "max_hub_stress_in_session": 4,
+      "max_stress_label_in_session": "Strained",
+      "programs_observed": [
+        {
+          "delay_type": "Ground Stop Programs",
+          "reason": "airport volume",
+          "avg": null,
+          "min": null,
+          "max": null,
+          "avg_delay_min": null,
+          "delay_severity": 3
+        }
+      ]
+    },
+    {
+      "hub": "LAS",
+      "hub_name": "Las Vegas",
+      "first_seen_utc": "2026-11-13T18:53:39+00:00",
+      "last_seen_utc": "2026-11-13T20:43:58+00:00",
+      "poll_count": 10,
+      "row_count": 10,
+      "delay_types": [
+        "General Arrival/Departure Delay Info",
+        "Ground Stop Programs"
+      ],
+      "reasons": [
+        "STAFF:Staffing",
+        "wind"
+      ],
+      "peak_faa_utc": "2026-11-13T20:43:58+00:00",
+      "peak_delay_type": "Ground Stop Programs",
+      "peak_reason": "wind",
+      "peak_raw_avg": null,
+      "peak_raw_min": null,
+      "peak_raw_max": null,
+      "max_avg_delay_min": null,
+      "max_faa_severity": 3,
+      "weather_category_at_opening": "VFR",
+      "weather_severity_at_opening": 0,
+      "hub_stress_at_opening": 2,
+      "stress_label_at_opening": "Watch",
+      "weather_category_at_peak_faa": "VFR",
+      "weather_severity_at_peak_faa": 0,
+      "hub_stress_at_peak_faa": 3,
+      "stress_label_at_peak_faa": "Strained",
+      "max_hub_stress_in_session": 3,
+      "max_stress_label_in_session": "Strained",
+      "programs_observed": [
+        {
+          "delay_type": "General Arrival/Departure Delay Info",
+          "reason": "STAFF:Staffing",
+          "avg": null,
+          "min": "16 minutes",
+          "max": "30 minutes",
+          "avg_delay_min": 23.0,
+          "delay_severity": 1
+        },
+        {
+          "delay_type": "Ground Stop Programs",
+          "reason": "wind",
+          "avg": null,
+          "min": null,
+          "max": null,
+          "avg_delay_min": null,
+          "delay_severity": 3
+        }
+      ]
+    },
+    {
+      "hub": "ORD",
+      "hub_name": "Chicago O'Hare",
+      "first_seen_utc": "2026-11-13T20:43:58+00:00",
+      "last_seen_utc": "2026-11-13T20:43:58+00:00",
+      "poll_count": 1,
+      "row_count": 1,
+      "delay_types": [
+        "Ground Stop Programs"
+      ],
+      "reasons": [
+        "equipment outage"
+      ],
+      "peak_faa_utc": "2026-11-13T20:43:58+00:00",
+      "peak_delay_type": "Ground Stop Programs",
+      "peak_reason": "equipment outage",
+      "peak_raw_avg": null,
+      "peak_raw_min": null,
+      "peak_raw_max": null,
+      "max_avg_delay_min": null,
+      "max_faa_severity": 3,
+      "weather_category_at_opening": "VFR",
+      "weather_severity_at_opening": 0,
+      "hub_stress_at_opening": 3,
+      "stress_label_at_opening": "Strained",
+      "weather_category_at_peak_faa": "VFR",
+      "weather_severity_at_peak_faa": 0,
+      "hub_stress_at_peak_faa": 3,
+      "stress_label_at_peak_faa": "Strained",
+      "max_hub_stress_in_session": 3,
+      "max_stress_label_in_session": "Strained",
+      "programs_observed": [
+        {
+          "delay_type": "Ground Stop Programs",
+          "reason": "equipment outage",
+          "avg": null,
+          "min": null,
+          "max": null,
+          "avg_delay_min": null,
+          "delay_severity": 3
+        }
+      ]
+    }
+  ],
+  "sessions": {
+    "pre_outage": {
+      "source_file": "data/live_recordings/live_session_20261113T151832Z.jsonl",
+      "utc_start": "2026-11-13T15:18:32+00:00",
+      "utc_end": "2026-11-13T20:53:30+00:00",
+      "duration_minutes": 334.97,
+      "record_counts_by_topic": {
+        "airport_status": 482,
+        "live_flights": 109441,
+        "weather": 877
+      },
+      "opensky_snapshot_count": 17,
+      "opening_snapshot": {
+        "fetched_at": "2026-11-13T15:18:33+00:00",
+        "us_airborne_aircraft": 5923,
+        "aircraft_within_100km_of_40_hubs": 2611
+      },
+      "peak_nearby_snapshot": {
+        "fetched_at": "2026-11-13T18:58:15+00:00",
+        "us_airborne_aircraft": 6903,
+        "aircraft_within_100km_of_40_hubs": 3054
+      },
+      "trough_nearby_snapshot": {
+        "fetched_at": "2026-11-13T20:53:30+00:00",
+        "us_airborne_aircraft": 5739,
+        "aircraft_within_100km_of_40_hubs": 2363
+      },
+      "closing_snapshot": {
+        "fetched_at": "2026-11-13T20:53:30+00:00",
+        "us_airborne_aircraft": 5739,
+        "aircraft_within_100km_of_40_hubs": 2363
+      },
+      "snapshots": [
+        {
+          "fetched_at": "2026-11-13T15:18:33+00:00",
+          "us_airborne_aircraft": 5923,
+          "aircraft_within_100km_of_40_hubs": 2611
+        },
+        {
+          "fetched_at": "2026-11-13T15:21:03+00:00",
+          "us_airborne_aircraft": 5925,
+          "aircraft_within_100km_of_40_hubs": 2572
+        },
+        {
+          "fetched_at": "2026-11-13T15:23:33+00:00",
+          "us_airborne_aircraft": 5941,
+          "aircraft_within_100km_of_40_hubs": 2561
+        },
+        {
+          "fetched_at": "2026-11-13T15:26:03+00:00",
+          "us_airborne_aircraft": 6001,
+          "aircraft_within_100km_of_40_hubs": 2587
+        },
+        {
+          "fetched_at": "2026-11-13T15:28:38+00:00",
+          "us_airborne_aircraft": 5994,
+          "aircraft_within_100km_of_40_hubs": 2610
+        },
+        {
+          "fetched_at": "2026-11-13T16:17:08+00:00",
+          "us_airborne_aircraft": 6516,
+          "aircraft_within_100km_of_40_hubs": 2864
+        },
+        {
+          "fetched_at": "2026-11-13T16:33:58+00:00",
+          "us_airborne_aircraft": 6562,
+          "aircraft_within_100km_of_40_hubs": 2903
+        },
+        {
+          "fetched_at": "2026-11-13T16:36:31+00:00",
+          "us_airborne_aircraft": 6577,
+          "aircraft_within_100km_of_40_hubs": 2924
+        },
+        {
+          "fetched_at": "2026-11-13T16:38:58+00:00",
+          "us_airborne_aircraft": 6572,
+          "aircraft_within_100km_of_40_hubs": 2896
+        },
+        {
+          "fetched_at": "2026-11-13T17:14:05+00:00",
+          "us_airborne_aircraft": 6626,
+          "aircraft_within_100km_of_40_hubs": 2819
+        },
+        {
+          "fetched_at": "2026-11-13T17:56:23+00:00",
+          "us_airborne_aircraft": 6713,
+          "aircraft_within_100km_of_40_hubs": 2882
+        },
+        {
+          "fetched_at": "2026-11-13T18:04:19+00:00",
+          "us_airborne_aircraft": 6725,
+          "aircraft_within_100km_of_40_hubs": 2837
+        },
+        {
+          "fetched_at": "2026-11-13T18:58:15+00:00",
+          "us_airborne_aircraft": 6903,
+          "aircraft_within_100km_of_40_hubs": 3054
+        },
+        {
+          "fetched_at": "2026-11-13T19:08:20+00:00",
+          "us_airborne_aircraft": 6919,
+          "aircraft_within_100km_of_40_hubs": 2989
+        },
+        {
+          "fetched_at": "2026-11-13T19:17:19+00:00",
+          "us_airborne_aircraft": 6950,
+          "aircraft_within_100km_of_40_hubs": 3021
+        },
+        {
+          "fetched_at": "2026-11-13T20:01:18+00:00",
+          "us_airborne_aircraft": 6855,
+          "aircraft_within_100km_of_40_hubs": 2985
+        },
+        {
+          "fetched_at": "2026-11-13T20:53:30+00:00",
+          "us_airborne_aircraft": 5739,
+          "aircraft_within_100km_of_40_hubs": 2363
+        }
+      ],
+      "final_snapshot_stressed_hubs": [
+        {
+          "hub": "SFO",
+          "hub_name": "San Francisco",
+          "stress": 5,
+          "stress_label": "Severe",
+          "flight_category": "IFR",
+          "weather_severity": 2,
+          "faa_severity": 3,
+          "faa_avg_delay_min": 138.0,
+          "faa_programs": "Ground Delay Programs (wind)",
+          "aircraft_nearby": 25
+        },
+        {
+          "hub": "ORD",
+          "hub_name": "Chicago O'Hare",
+          "stress": 3,
+          "stress_label": "Strained",
+          "flight_category": "VFR",
+          "weather_severity": 0,
+          "faa_severity": 3,
+          "faa_avg_delay_min": null,
+          "faa_programs": "Ground Stop Programs (equipment outage)",
+          "aircraft_nearby": 59
+        },
+        {
+          "hub": "LAS",
+          "hub_name": "Las Vegas",
+          "stress": 3,
+          "stress_label": "Strained",
+          "flight_category": "VFR",
+          "weather_severity": 0,
+          "faa_severity": 3,
+          "faa_avg_delay_min": null,
+          "faa_programs": "Ground Stop Programs (wind)",
+          "aircraft_nearby": 52
+        },
+        {
+          "hub": "SAN",
+          "hub_name": "San Diego",
+          "stress": 2,
+          "stress_label": "Watch",
+          "flight_category": "VFR",
+          "weather_severity": 0,
+          "faa_severity": 2,
+          "faa_avg_delay_min": 34.0,
+          "faa_programs": "General Arrival/Departure Delay Info (VOL:Volume); Ground Delay Programs (airport volume)",
+          "aircraft_nearby": 47
+        },
+        {
+          "hub": "BOS",
+          "hub_name": "Boston Logan",
+          "stress": 2,
+          "stress_label": "Watch",
+          "flight_category": "VFR",
+          "weather_severity": 0,
+          "faa_severity": 2,
+          "faa_avg_delay_min": 26.0,
+          "faa_programs": "Ground Delay Programs (airport volume)",
+          "aircraft_nearby": 30
+        },
+        {
+          "hub": "SMF",
+          "hub_name": "Sacramento",
+          "stress": 2,
+          "stress_label": "Watch",
+          "flight_category": "IFR",
+          "weather_severity": 2,
+          "faa_severity": 0,
+          "faa_avg_delay_min": null,
+          "faa_programs": null,
+          "aircraft_nearby": 15
+        }
+      ]
+    },
+    "outage": {
+      "source_file": "data/live_recordings/live_session_20261113T231609Z.jsonl",
+      "utc_start": "2026-11-13T23:16:09+00:00",
+      "utc_end": "2026-11-13T23:47:09+00:00",
+      "duration_minutes": 31.0,
+      "record_counts_by_topic": {
+        "airport_status": 372,
+        "live_flights": 15050,
+        "weather": 640
+      },
+      "opensky_snapshot_count": 13,
+      "opening_snapshot": {
+        "fetched_at": "2026-11-13T23:16:10+00:00",
+        "us_airborne_aircraft": 1278,
+        "aircraft_within_100km_of_40_hubs": 533
+      },
+      "peak_nearby_snapshot": {
+        "fetched_at": "2026-11-13T23:16:10+00:00",
+        "us_airborne_aircraft": 1278,
+        "aircraft_within_100km_of_40_hubs": 533
+      },
+      "trough_nearby_snapshot": {
+        "fetched_at": "2026-11-13T23:46:09+00:00",
+        "us_airborne_aircraft": 1027,
+        "aircraft_within_100km_of_40_hubs": 436
+      },
+      "closing_snapshot": {
+        "fetched_at": "2026-11-13T23:46:09+00:00",
+        "us_airborne_aircraft": 1027,
+        "aircraft_within_100km_of_40_hubs": 436
+      },
+      "snapshots": [
+        {
+          "fetched_at": "2026-11-13T23:16:10+00:00",
+          "us_airborne_aircraft": 1278,
+          "aircraft_within_100km_of_40_hubs": 533
+        },
+        {
+          "fetched_at": "2026-11-13T23:18:39+00:00",
+          "us_airborne_aircraft": 1246,
+          "aircraft_within_100km_of_40_hubs": 520
+        },
+        {
+          "fetched_at": "2026-11-13T23:21:10+00:00",
+          "us_airborne_aircraft": 1229,
+          "aircraft_within_100km_of_40_hubs": 526
+        },
+        {
+          "fetched_at": "2026-11-13T23:23:40+00:00",
+          "us_airborne_aircraft": 1221,
+          "aircraft_within_100km_of_40_hubs": 527
+        },
+        {
+          "fetched_at": "2026-11-13T23:26:09+00:00",
+          "us_airborne_aircraft": 1202,
+          "aircraft_within_100km_of_40_hubs": 515
+        },
+        {
+          "fetched_at": "2026-11-13T23:28:40+00:00",
+          "us_airborne_aircraft": 1181,
+          "aircraft_within_100km_of_40_hubs": 494
+        },
+        {
+          "fetched_at": "2026-11-13T23:31:10+00:00",
+          "us_airborne_aircraft": 1157,
+          "aircraft_within_100km_of_40_hubs": 480
+        },
+        {
+          "fetched_at": "2026-11-13T23:33:40+00:00",
+          "us_airborne_aircraft": 1144,
+          "aircraft_within_100km_of_40_hubs": 465
+        },
+        {
+          "fetched_at": "2026-11-13T23:36:10+00:00",
+          "us_airborne_aircraft": 1116,
+          "aircraft_within_100km_of_40_hubs": 460
+        },
+        {
+          "fetched_at": "2026-11-13T23:38:40+00:00",
+          "us_airborne_aircraft": 1110,
+          "aircraft_within_100km_of_40_hubs": 458
+        },
+        {
+          "fetched_at": "2026-11-13T23:41:09+00:00",
+          "us_airborne_aircraft": 1084,
+          "aircraft_within_100km_of_40_hubs": 442
+        },
+        {
+          "fetched_at": "2026-11-13T23:43:40+00:00",
+          "us_airborne_aircraft": 1055,
+          "aircraft_within_100km_of_40_hubs": 442
+        },
+        {
+          "fetched_at": "2026-11-13T23:46:09+00:00",
+          "us_airborne_aircraft": 1027,
+          "aircraft_within_100km_of_40_hubs": 436
+        }
+      ],
+      "final_snapshot_stressed_hubs": [
+        {
+          "hub": "SAN",
+          "hub_name": "San Diego",
+          "stress": 4,
+          "stress_label": "Strained",
+          "flight_category": "IFR",
+          "weather_severity": 2,
+          "faa_severity": 2,
+          "faa_avg_delay_min": 34.0,
+          "faa_programs": "Ground Delay Programs (airport volume)",
+          "aircraft_nearby": 24
+        },
+        {
+          "hub": "EWR",
+          "hub_name": "Newark Liberty",
+          "stress": 4,
+          "stress_label": "Strained",
+          "flight_category": "MVFR",
+          "weather_severity": 1,
+          "faa_severity": 3,
+          "faa_avg_delay_min": 188.0,
+          "faa_programs": "General Arrival/Departure Delay Info (EQ:FAA)",
+          "aircraft_nearby": 18
+        },
+        {
+          "hub": "SFO",
+          "hub_name": "San Francisco",
+          "stress": 3,
+          "stress_label": "Strained",
+          "flight_category": "VFR",
+          "weather_severity": 0,
+          "faa_severity": 3,
+          "faa_avg_delay_min": 138.0,
+          "faa_programs": "Ground Delay Programs (wind)",
+          "aircraft_nearby": 14
+        },
+        {
+          "hub": "IAH",
+          "hub_name": "Houston",
+          "stress": 3,
+          "stress_label": "Strained",
+          "flight_category": "VFR",
+          "weather_severity": 0,
+          "faa_severity": 3,
+          "faa_avg_delay_min": 173.0,
+          "faa_programs": "General Arrival/Departure Delay Info (TM Initiatives:STOP:EQ)",
+          "aircraft_nearby": 11
+        },
+        {
+          "hub": "BOS",
+          "hub_name": "Boston Logan",
+          "stress": 2,
+          "stress_label": "Watch",
+          "flight_category": "VFR",
+          "weather_severity": 0,
+          "faa_severity": 2,
+          "faa_avg_delay_min": 26.0,
+          "faa_programs": "Ground Delay Programs (airport volume)",
+          "aircraft_nearby": 10
+        }
+      ]
+    }
+  }
+}
