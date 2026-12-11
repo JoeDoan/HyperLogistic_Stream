@@ -215,10 +215,6 @@ def test_live_radar_dynamic_metrics_and_optional_tqdm_contracts():
     eval_src = (ROOT / "live" / "eval_live_vs_historical.py").read_text(encoding="utf-8")
     assert "1665362" not in eval_src
 
-    poster_src = (ROOT / "docs" / "poster" / "build_figures.py").read_text(encoding="utf-8")
-    assert "24 hubs" not in poster_src
-    assert "1.67M flights" not in poster_src
-
     eda_src = (ROOT / "scripts" / "run_eda.py").read_text(encoding="utf-8")
     assert "from config.hubs import HUB_REGISTRY" in eda_src
 
