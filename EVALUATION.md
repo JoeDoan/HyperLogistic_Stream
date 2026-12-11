@@ -1,129 +1,128 @@
-# EVALUATION.md: HyperLogistics-Stream
+# Evaluation reference: HyperLogistics-Stream
 
-> COMP-SCI 5540 (UMKC, Fall 2026). All accuracy, ablation, tuning, temporal-stability, weather-regime,
-> weekday, 40-hub, walkthrough, and live-outage tables come directly from committed outputs in `models/`
-> (`training_metrics.json`, `ablation.csv`, `tuning_results.csv`, `takeoff_weather_ablation.csv`,
-> `temporal_stability_2024.csv`, `weather_regime_insights.csv`, `wind_tier_insights.csv`,
-> `weekday_insights_2024.csv`, `hub_summary_40.csv`, `corridor_asymmetry.csv`, `monthly_insights_2024.csv`,
-> `error_by_*.csv`, `live_vs_historical.*`, `real_flight_walkthrough_2024.json`, and
-> `nov13_outage_summary.json`). Section 4's 12-configuration Colab streaming sweep comes from
-> `benchmark/results/benchmark_summary.csv`, and test counts come from `pytest`.
+> COMP-SCI 5540 (UMKC, Fall 2026). Every metric in this document traces to committed outputs in `models/` (`training_metrics.json`, `ablation.csv`, `tuning_results.csv`, `takeoff_weather_ablation.csv`, `temporal_stability_2024.csv`, `weather_regime_insights.csv`, `wind_tier_insights.csv`, `weekday_insights_2024.csv`, `hub_summary_40.csv`, `corridor_asymmetry.csv`, `monthly_insights_2024.csv`, `error_by_*.csv`, `live_vs_historical.*`, `real_flight_walkthrough_2024.json`, and `nov13_outage_summary.json`), the streaming benchmark in `benchmark/results/benchmark_summary.csv`, and the `pytest` suite in `tests/`.
 
-## 1. What is evaluated
+## 1. Scope and evaluation setup
 
-Evaluation mirrors the Five Study Objectives from the Final Report across one Core Pillar (Objectives 1 to 3) and two extension layers (Objective 4 and Objective 5):
+Evaluation mirrors the Five Study Objectives in the Final Report across one Core Pillar (Objectives 1 to 3) and two extension layers (Objectives 4 and 5).
 
-| Objective / Question | Evidence | Section |
-|---|---|---|
-| Objective 1: How do schedule padding and corridor asymmetry vary across all 40 U.S. hubs? | `models/hub_summary_40.csv`, `models/corridor_asymmetry.csv` | 3.1 |
-| Objective 2: How do delays compound by hour, weekday, month, and across 2024 halves? | `models/weekday_insights_2024.csv`, `models/monthly_insights_2024.csv`, `models/temporal_stability_2024.csv`, `models/error_by_hour.csv` | 2.2, 3.1 |
-| Objective 3: Which destination weather regimes drive volume versus per-flight severity? | `models/weather_regime_insights.csv`, `models/wind_tier_insights.csv` | 3.0d |
-| Objective 4: Does takeoff-time GBT beat baselines without look-ahead or overfitting? | `models/training_metrics.json`, `models/ablation.csv`, `models/tuning_results.csv`, `models/takeoff_weather_ablation.csv`, `models/error_by_*.csv` | 2, 3.0 to 3.1 |
-| Objective 5: How does Kafka-to-Spark streaming scale, and how did live alerts perform during the Nov 13, 2026 FAA grounding? | `benchmark/results/benchmark_summary.csv`, `models/live_vs_historical.*`, `models/nov13_outage_summary.json`, `tests/` | 4, 5, 8, 8b |
-| What can we **not** claim? | Mapped explicitly to Objectives 1 to 5 | 6 |
-
-The modeling target is `delta_delay = ArrDelay - DepDelay` (in minutes). Commercial flights serve as a public proxy for middle-mile freight movement across the 40 U.S. hubs in `config/hubs.py`.
-
-**How the evaluation works**
-
-- **Chronological split and validation role.** Models train on 2018, 2019, 2021, 2022, and 2023 (`14,384,130` completed hub-to-hub flights across 40 U.S. hubs; 2020 is excluded due to pandemic schedule collapse). Year 2024 (`3,041,312` flights across `1,388` directional lanes) serves as the **2024 chronological validation set**. It is strictly out-of-time relative to all training rows and route priors, and `scripts/tune_gbt.py` used it to select the depth-8 GBT champion from five coarse candidate configurations. Section 2.2 checks temporal stability across all four 2024 quarters and across H1 versus H2 to verify that gains hold uniformly across the year.
-- **Metrics.** MAE is mean absolute arrival-time error in minutes (lower is better). RMSE penalizes large tail misses more heavily. "Better than no change" means lower MAE than assuming departure delay carries unchanged to arrival (`delta_delay = 0`).
-- **Same yardstick everywhere.** Both baselines, Random Forest, default depth-5 GBT, and the tuned depth-8 GBT (under both arrival-time and takeoff-time destination weather) are scored on the exact same `3,041,312` flights from 2024. Weather-regime and wind-tier tables cover the `3,034,193` flights (`99.8%`) with matched destination NOAA ISD observations.
-- **Live checks.** Section 8 summarizes the archived Nov 5 to 6 exploratory check (`505` landed FlightAware flights scored by the midterm proxy before wiring pure-Python `SparkGBTModel`), and Section 8b audits the Nov 13, 2026 nationwide FAA grounding captured in two live JSONL recordings.
-
-## 2. Model vs. baselines (40 U.S. hubs)
-
-Train on 2018, 2019, 2021, 2022, and 2023 (`14,384,130` flights). Validate chronologically on 2024 (`3,041,312` flights). MAE and RMSE are in minutes; lower is better.
-
-| Model | Features | Train MAE | Val MAE | Val RMSE | vs. "no change" |
-|---|---|---|---|---|---|
-| Baseline 1: predict 0 (no change) | 0 | 11.846 | 12.042 | 15.801 | 0.0% |
-| Baseline 2: training lane mean (1,388 lanes) | 1 | 9.905 | 10.193 | 14.614 | 15.4% better |
-| Random forest, full weather (100 trees, depth 5) | 14 | 9.800 | 10.079 | 14.459 | 16.3% better |
-| GBT default, full weather (50 trees, depth 5) | 14 | 9.671 | 9.940 | 14.155 | 17.5% better |
-| Tuned GBT, takeoff-time dest weather (90 trees, depth 8) | 14 | n/a | 9.799 | 13.859 | 18.6% better |
-| **Tuned GBT champion, arrival-time dest weather (`iter4`, 90 trees, depth 8)** | 14 | **9.469** | **9.774** | **13.822** | **18.8% better** |
-
-Reading it plainly:
-
-- Knowing the directional **origin-destination lane** removes most of the raw error (`12.042` down to `10.193` min, or `1.85` of the `2.27` minutes gained by the tuned GBT).
-- On `14.38M` training rows, the default depth-5 GBT slightly underfit (`9.940` val MAE). Regularized depth-8 capacity (`maxDepth=8`, `maxIter=90`, `stepSize=0.07`, `maxBins=128`, `minInstancesPerNode=500`, `subsamplingRate=0.8`) lowers 2024 validation MAE to **9.774 min**, beating the lane-mean baseline by **0.420 min (4.12%)** and Random Forest by **0.305 min**.
-- Overfitting remained minimal: `baseline_lane_mean` already shows a `+0.288` min temporal shift between 2018 to 2023 (`9.905`) and 2024 (`10.193`), and the tuned GBT's train-to-validation gap is `+0.304` min (`+0.016` min excess gap).
-
-### 2.1 The models and three serving paths in this project
-
-| Component / Path | Model or logic | Where it runs | Operational role and verification |
+| Objective | Question evaluated | Committed evidence | Section |
 |---|---|---|---|
-| **Baseline 1: no change** | Predicts `delta_delay = 0` (`ArrDelay = DepDelay`) | Anywhere | Floor representing static departure-delay flight boards |
-| **Baseline 2: lane mean** | Training-only directional `Origin -> Dest` mean `delta_delay` (`1,388` lanes) | Spark and Python (`models/lane_mean.parquet`) | Quantifies static schedule padding per corridor |
-| **Random forest baseline** | 100-tree `RandomForestRegressor` (depth 5, 14 features) | Spark (`models/rf_pipeline_v1`) | Bagging comparison baseline (`10.079` min val MAE) |
-| **Path 1: Historical Replay** | Spark MLlib `GBTRegressor` (`models/gbt_pipeline_v1`, 90 trees, depth 8) | `pipeline/03_stream_processor.py` (Spark Structured Streaming) | Scores replayed 2024 Kafka flights with broadcast-joined NOAA weather and `lane_mean.parquet`; writes deduplicated Gold Parquet |
-| **Path 2: Live Radar Alerts** | NWS METAR classification, FAA delay severity parser, OpenSky 100 km proximity, and `Today vs. Typical` baseline join (`models/baseline_hub_hour_dow.{parquet,csv}`) | `pipeline/04_live_processor.py` (Spark Structured Streaming) | Monitors live hub disruption stress (`0` to `6`) across 40 hubs **without invoking the GBT model** |
-| **Path 3: Live Flight ETA Scoring** | Pure-Python NumPy `SparkGBTModel` loader (`live/spark_gbt_scorer.py`) running `models/gbt_pipeline_v1` directly with `models/lane_mean.parquet` | `live/aeroapi_predictor.py` (zero-JVM Python) | Upgraded from the archived Nov 5 to 6 exploratory midterm rule proxy so all new AeroAPI captures run the exact 90-tree Spark GBT. Verified within `1e-9` of PySpark in `tests/test_live_processor_spark.py` and to `0.000` min MAE/bias across all 40 hubs on 2024 (`3,041,312` flights) when matching Spark's `0.0` unseen-lane fill (`scripts/compute_v3_tables.py`) |
+| Objective 1 (Core Pillar) | How do schedule padding and directional corridor asymmetry vary across all 40 U.S. hubs? | `models/hub_summary_40.csv`, `models/corridor_asymmetry.csv` | 3.4 |
+| Objective 2 (Core Pillar) | How do delays compound by hour, weekday, month, and across halves of 2024? | `models/weekday_insights_2024.csv`, `models/monthly_insights_2024.csv`, `models/temporal_stability_2024.csv`, `models/error_by_hour.csv` | 2.3, 3.4 |
+| Objective 3 (Core Pillar) | Which destination weather regimes drive total volume, per-flight risk rate, and per-flight severity? | `models/weather_regime_insights.csv`, `models/wind_tier_insights.csv` | 3.3 |
+| Objective 4 (Extension Layer 1) | Does a takeoff-time 14-feature GBT beat baselines without look-ahead or overfitting? | `models/training_metrics.json`, `models/ablation.csv`, `models/tuning_results.csv`, `models/takeoff_weather_ablation.csv`, `models/error_by_*.csv` | 2, 3.1, 3.2, 3.4 |
+| Objective 5 (Extension Layer 2) | How does Kafka-to-Spark streaming scale, and how did live alerts behave during the Nov 13, 2026 FAA grounding? | `benchmark/results/benchmark_summary.csv`, `models/live_vs_historical.*`, `models/nov13_outage_summary.json`, `tests/` | 4, 5, 7 |
+| Limitations | What can this study not claim? | Mapped explicitly to Objectives 1 to 5 | 6 |
 
-### 2.2 2024 H1/H2 and quarterly temporal stability (`models/temporal_stability_2024.csv`)
+### Definitions and protocol
 
-Because `scripts/tune_gbt.py` selected the depth-8 champion on the 2024 validation set, we check whether the tuned model holds its gain across every season and across both halves of 2024 (using Spark's `0.0` unseen-lane fill, `pct_late_gt_15` strictly `> 15` min):
+- **Target variable.** `delta_delay = ArrDelay - DepDelay` in minutes. Negative values mean airborne time recovered. Positive values mean airborne delay added. Commercial domestic flights act as a public proxy for middle-mile freight across the 40 U.S. hubs in `config/hubs.py` (including five express air-cargo hubs: `CVG`, `MEM`, `SDF`, `IND`, and `ONT`).
+- **Chronological split and validation role.** Models train on `2018`, `2019`, `2021`, `2022`, and `2023` (`14,384,130` completed hub-to-hub flights across `40` hubs; `2020` is excluded because pandemic schedules distorted traffic). Year `2024` (`3,041,312` flights across `1,388` corridors) serves as the `2024` chronological validation set. All training rows and `lane_mean.parquet` priors predate `2024`, and `scripts/tune_gbt.py` used `2024` to pick the depth-8 champion across five coarse capacity trials. Section 2.3 checks stability across all four quarters and both halves of `2024`.
+- **Uniform scoring yardstick.** Every baseline and model tier is scored on the exact same `3,041,312` flights from `2024`. Weather-regime and wind-tier tables cover the `3,034,193` flights (`99.8%`) with matched destination NOAA ISD observations.
+- **Metrics.** MAE is mean absolute arrival-time error in minutes (lower is better). RMSE penalizes large tail errors more heavily. Gain versus no-change measures percentage MAE reduction relative to assuming `delta_delay = 0`.
+- **Severe-tail threshold convention.** `models/error_by_bucket.csv` (`pipeline/04_error_analysis.py`) uses lower-edge-inclusive intervals (`delta_delay >= 15.0`), giving `211,439` flights (`7.0%` or `6.95%`). All v3 analytics tables (`hub_summary_40.csv`, `weekday_insights_2024.csv`, `temporal_stability_2024.csv`, `weather_regime_insights.csv`, and `wind_tier_insights.csv`) use strictly `delta_delay > 15.0`, giving `6.4%` (`6.39%` across all `3,041,312` flights and `194,060` flights or `6.40%` across `3,034,193` weather-matched flights).
 
-| Period | Flights | Mean ArrDelay | Mean Delta | Late >15m (%) | No-Change MAE | Lane-Mean MAE | GBT Takeoff Wx MAE | GBT Arrival Wx MAE | Arrival Gain (%) | Takeoff Gain (%) |
+## 2. Model accuracy, serving paths, and 2024 stability
+
+### 2.1 Model comparison across 40 U.S. hubs
+
+Training spans `2018` to `2023` excluding `2020` (`14,384,130` flights). Validation spans Jan to Dec `2024` (`3,041,312` flights). Errors are in minutes (lower is better).
+
+| Model tier | Features | Train MAE | Val MAE | Val RMSE | Gain vs. no-change |
+|---|---:|---:|---:|---:|---:|
+| Baseline 1: No-Change (`delta = 0`) | 0 | 11.846 | 12.042 | 15.801 | 0.0% |
+| Baseline 2: Historical Route Mean (`1,388` lanes) | 1 | 9.905 | 10.193 | 14.614 | 15.4% better |
+| Random Forest, full weather (`100` trees, depth `5`) | 14 | 9.800 | 10.079 | 14.459 | 16.3% better |
+| GBT without weather (`50` trees, depth `5`) | 6 | 9.783 | 10.053 | 14.330 | 16.5% better |
+| Default GBT, full weather (`50` trees, depth `5`) | 14 | 9.671 | 9.940 | 14.155 | 17.5% better |
+| Tuned GBT, takeoff-time dest weather (`90` trees, depth `8`)* | 14 | n/a* | 9.799 | 13.859 | 18.6% better |
+| **Tuned GBT champion, arrival-time dest weather (`iter4`, `90` trees, depth `8`)** | 14 | **9.469** | **9.774** | **13.822** | **18.8% better** |
+
+*The takeoff-weather row re-scores `2024` using the arrival-trained 90-tree GBT (`Train MAE 9.469` min) with takeoff-hour destination weather. It does not retrain a separate tree ensemble on takeoff weather, and no bootstrap confidence intervals were computed.
+
+Key accuracy observations from the table above:
+
+- Directional corridor priors (`lane_mean.parquet`) remove most of the baseline error, cutting MAE from `12.042` to `10.193` min (`1.85` of the `2.27` total minutes gained by the tuned GBT).
+- Regularized depth-8 capacity (`maxDepth=8`, `maxIter=90`, `stepSize=0.07`, `maxBins=128`, `minInstancesPerNode=500`, `subsamplingRate=0.8`) drops `2024` MAE from `9.940` to `9.774` min, beating the lane-mean baseline by `0.420` min (`4.12%`) and Random Forest by `0.305` min.
+- Overfitting stays bounded. The historical lane mean already shifts by `+0.288` min between training (`9.905`) and `2024` (`10.193`). The tuned GBT's train-to-validation gap is `+0.304` min, leaving `+0.016` min of excess gap.
+- Tuned GBT beats both baselines at all `40` hubs. All five express cargo hubs (`CVG` `9.460`, `MEM` `9.163`, `SDF` `9.096`, `IND` `8.947`, and `ONT` `8.045` min) sit below the `9.774`-min network mean, partially supporting the freight proxy.
+
+### 2.2 Three serving paths and model boundaries
+
+| Path or baseline | Mechanism | Runtime module | Role and verification |
+|---|---|---|---|
+| Baseline 1 (no change) | Predicts `delta_delay = 0` | Any | Reference floor for static departure-delay boards |
+| Baseline 2 (lane mean) | Training-only directional `Origin -> Dest` mean (`1,388` lanes) | `models/lane_mean.parquet` | Captures static corridor schedule padding |
+| Random Forest baseline | `100`-tree depth-5 `RandomForestRegressor` (`14` features) | `models/rf_pipeline_v1` | Bagging comparison (`10.079` min val MAE) |
+| Path 1: Historical replay | Spark MLlib `GBTRegressor` (`90` trees, depth `8`) | `pipeline/03_stream_processor.py` | Broadcast-joins NOAA weather and `lane_mean.parquet`, scores Kafka replay, writes deduplicated Gold Parquet |
+| Path 2: Live Hub Radar | NWS METAR tier, FAA delay severity parser, OpenSky `100 km` count, and `baseline_hub_hour_dow.parquet` join | `pipeline/04_live_processor.py` | Computes `0` to `6` hub stress across 40 hubs without invoking GBT |
+| Path 3: Live Flight ETA | Pure-Python NumPy `SparkGBTModel` loading `models/gbt_pipeline_v1` and `models/lane_mean.parquet` | `live/spark_gbt_scorer.py`, `live/aeroapi_predictor.py` | Scores all new AeroAPI captures without a JVM. Matches PySpark within `1e-9` (`tests/test_live_processor_spark.py`) and matches Spark `2024` MAE and bias to `0.000` min across all `40` hubs with Spark's `0.0` unseen-lane fill (`scripts/compute_v3_tables.py`) |
+
+### 2.3 Temporal stability across 2024 quarters and halves
+
+Because `scripts/tune_gbt.py` selected depth `8` on `2024`, `models/temporal_stability_2024.csv` verifies whether gains hold across every quarter and both halves of `2024` (using Spark's `0.0` unseen-lane fill and strictly `delta_delay > 15` min).
+
+| Period | Flights | Mean ArrDelay | Mean Delta | Late >15m | No-Change MAE | Lane-Mean MAE | GBT Takeoff Wx MAE | GBT Arrival Wx MAE | Arrival Gain | Takeoff Gain |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Q1 (Jan-Mar) | 702,051 | +5.88 | -6.39 | 6.52% | 12.686 | 10.778 | 10.203 | 10.185 | 19.72% | 19.57% |
-| Q2 (Apr-Jun) | 781,551 | +11.76 | -4.91 | 7.02% | 11.758 | 10.203 | 9.892 | 9.870 | 16.06% | 15.87% |
-| Q3 (Jul-Sep) | 786,106 | +11.37 | -5.08 | 6.86% | 11.738 | 10.000 | 9.701 | 9.661 | 17.70% | 17.35% |
-| Q4 (Oct-Dec) | 771,604 | +1.42 | -6.99 | 5.17% | 12.055 | 9.848 | 9.438 | 9.417 | 21.88% | 21.71% |
-| **H1 (Jan-Jun)** | **1,483,602** | **+8.98** | **-5.61** | **6.78%** | **12.197** | **10.475** | **10.039** | **10.019** | **17.86%** | **17.69%** |
-| **H2 (Jul-Dec)** | **1,557,710** | **+6.44** | **-6.02** | **6.02%** | **11.895** | **9.925** | **9.571** | **9.540** | **19.80%** | **19.54%** |
+| Q1 (Jan to Mar) | 702,051 | +5.88 | -6.39 | 6.52% | 12.686 | 10.778 | 10.203 | 10.185 | 19.72% | 19.57% |
+| Q2 (Apr to Jun) | 781,551 | +11.76 | -4.91 | 7.02% | 11.758 | 10.203 | 9.892 | 9.870 | 16.06% | 15.87% |
+| Q3 (Jul to Sep) | 786,106 | +11.37 | -5.08 | 6.86% | 11.738 | 10.000 | 9.701 | 9.661 | 17.70% | 17.35% |
+| Q4 (Oct to Dec) | 771,604 | +1.42 | -6.99 | 5.17% | 12.055 | 9.848 | 9.438 | 9.417 | 21.88% | 21.71% |
+| **H1 (Jan to Jun)** | **1,483,602** | **+8.98** | **-5.61** | **6.78%** | **12.197** | **10.475** | **10.039** | **10.019** | **17.86%** | **17.69%** |
+| **H2 (Jul to Dec)** | **1,557,710** | **+6.44** | **-6.02** | **6.02%** | **11.895** | **9.925** | **9.571** | **9.540** | **19.80%** | **19.54%** |
 | **Full 2024** | **3,041,312** | **+7.68** | **-5.82** | **6.39%** | **12.042** | **10.193** | **9.799** | **9.774** | **18.84%** | **18.63%** |
 
-The tuned GBT beats both baselines in every quarter and in both halves of 2024, and takeoff-time destination weather tracks arrival-time weather within `0.02` to `0.04` min in every period.
+The tuned GBT beats both baselines in every quarter and improves from H1 (`17.86%` gain) to H2 (`19.80%` gain), showing no late-year decay. Takeoff-hour weather tracks arrival-hour weather within `0.02` to `0.04` min in every period.
 
-## 3. Weather ablation, tuning, weather regimes, and error analysis
+## 3. Weather ablation, tuning, weather regimes, and 40-hub error analysis
 
-### 3.0 Weather ablation (fixed depth-5 GBT across 40 hubs, `models/ablation.csv`)
+### 3.1 Weather ablation and controlled 5-stage GBT tuning
 
-| Step | Added features | Val MAE | Val RMSE | Gain vs. no weather |
+**Fixed depth-5 weather ablation (`models/ablation.csv`, 40 hubs):**
+
+| Model step | Added features | Val MAE | Val RMSE | Gain vs. no weather |
 |---|---|---:|---:|---:|
-| `gbt_no_weather` | none (6 lane + schedule features) | 10.053 | 14.330 | 0.00% |
+| `gbt_no_weather` | None (6 lane and schedule features) | 10.053 | 14.330 | 0.00% |
 | `gbt_dest_wind_vis_temp` | + destination wind, visibility, temperature | 10.017 | 14.278 | 0.36% |
 | `gbt_dest_plus_ceiling` | + destination ceiling | 10.005 | 14.259 | 0.48% |
 | `gbt_full_weather` | + origin wind, visibility, ceiling, temperature | **9.940** | **14.155** | **1.12%** |
 
-### 3.0b Controlled 5-stage GBT tuning (`scripts/tune_gbt.py`, `models/tuning_results.csv`)
+**Controlled 5-stage GBT tuning (`scripts/tune_gbt.py`, `models/tuning_results.csv`):**
 
-| Stage | Hyperparameters (`depth / trees / lr / bins / minLeaf / subsample`) | Train MAE | Val MAE | Val RMSE | Excess gap | Outcome |
+| Stage | Parameters (`depth / trees / lr / bins / minLeaf / subsample`) | Train MAE | Val MAE | Val RMSE | Excess gap | Outcome |
 |---|---|---:|---:|---:|---:|---|
 | `iter0_baseline_default` | `5 / 50 / 0.10 / 32 / 1 / 1.0` | 9.671 | 9.940 | 14.155 | -0.018 | Baseline |
-| `iter1_fine_bins_128` | `5 / 50 / 0.10 / 128 / 100 / 1.0` | 9.673 | 9.950 | 14.170 | -0.011 | Rejected (no depth gain) |
+| `iter1_fine_bins_128` | `5 / 50 / 0.10 / 128 / 100 / 1.0` | 9.673 | 9.950 | 14.170 | -0.011 | Rejected (RMSE regression) |
 | `iter2_depth6_leaf200` | `6 / 65 / 0.10 / 128 / 200 / 1.0` | 9.586 | 9.869 | 14.019 | -0.005 | Accepted (`-0.071` min) |
 | `iter3_depth7_stochastic` | `7 / 85 / 0.08 / 128 / 300 / 0.8` | 9.514 | 9.809 | 13.895 | +0.007 | Accepted (`-0.131` min) |
 | **`iter4_depth8_capacity_probe`** | **`8 / 90 / 0.07 / 128 / 500 / 0.8`** | **9.469** | **9.774** | **13.822** | **+0.016** | **Champion (`-0.167` min)** |
-| `iter5_adaptive_refinement` | `8 / 115 / 0.055 / 128 / 600 / 0.8` | 9.473 | 9.776 | 13.829 | +0.015 | Rejected (plateau `+0.003`) |
+| `iter5_adaptive_refinement` | `8 / 115 / 0.055 / 128 / 600 / 0.8` | 9.473 | 9.776 | 13.829 | +0.015 | Rejected (plateau `+0.003` min) |
 
-**Finding:** Adding all eight weather features lowers average 2024 MAE by **0.112 min (1.12%)** on the fixed depth-5 GBT, and regularized depth-8 capacity adds another **0.167 min** (`9.940` down to `9.774` min). Tree split importances on the depth-8 GBT assign `0.200` to the eight weather columns and `0.426` to schedule time-of-day and weekday columns. Because continuous columns offer more split candidates than the single pre-aggregated `LaneMeanDelay` column (`0.054` split share), the ablation table is the reliable measure of average weather lift.
+Adding all eight surface weather features lowers depth-5 average MAE by `0.112` min (`1.12%`). Regularized depth-8 capacity removes an additional `0.167` min (`9.940` down to `9.774` min). On the champion GBT, split importances assign `0.200` to the eight weather columns and `0.426` to schedule time and weekday columns, compared to `0.054` for pre-aggregated `LaneMeanDelay`. Because continuous features generate more candidate splits, the ablation table above is the reliable measure of average weather lift.
 
-### 3.0c Takeoff-time destination weather check (`models/takeoff_weather_ablation.csv`)
+### 3.2 Zero-look-ahead takeoff-time destination weather check
 
-Historical training and the `1.12%` depth-5 weather ablation join observed destination NOAA ISD weather at `sched_arr_hour_utc` (1 to 6 hours after takeoff), which acts as an oracle upper bound on arrival-weather forecasts. To verify zero look-ahead performance at wheels-off, `scripts/compute_final_insights.py` and `scripts/compute_v3_tables.py` re-score the frozen 90-tree champion GBT on all `3,041,312` flights in 2024 using destination NOAA weather observed strictly at **`wheels_off_hour_utc`** (known at takeoff):
+Historical training joins observed destination NOAA weather at `sched_arr_hour_utc` (1 to 6 hours after takeoff), which represents an oracle upper bound over archived TAF forecasts. To test zero look-ahead at pushback, `scripts/compute_final_insights.py` and `scripts/compute_v3_tables.py` re-score the frozen 90-tree champion GBT across all `3,041,312` flights in `2024` using destination NOAA weather observed strictly at `wheels_off_hour_utc` (`models/takeoff_weather_ablation.csv`).
 
-| Condition (`3,041,312` 2024 flights) | Val MAE (min) | Val RMSE (min) | Gain vs. No-Change |
+| Condition (`3,041,312` flights in 2024) | Val MAE (min) | Val RMSE (min) | Gain vs. no-change |
 |---|---:|---:|---:|
 | Baseline 1: No-Change (`delta = 0`) | 12.0424 | 15.8007 | 0.00% |
 | Baseline 2: Historical Route Mean | 10.1923 | 14.6128 | 15.36% |
 | **Tuned GBT (Takeoff-Time Dest Weather)** | **9.7986** | **13.8592** | **18.63%** |
 | Tuned GBT (Arrival-Time Dest Weather) | 9.7730 | 13.8218 | 18.84% |
 
-*(Note: `takeoff_weather_ablation.csv` fills rare unseen 2024 lanes with the training mean lane delay, giving `9.7730` arrival / `9.7986` takeoff; matching Spark's `0.0` unseen-lane fill in `temporal_stability_2024.csv` gives `9.7735` arrival / `9.7992` takeoff, matching PySpark's `9.7735` to `0.000` min across all 40 hubs.)*
+- **Unseen-lane fill note.** `takeoff_weather_ablation.csv` fills `1,125` unseen `2024` lane rows with the global training mean (`9.7730` arrival and `9.7986` takeoff). Matching Spark's `0.0` unseen-lane fill in `temporal_stability_2024.csv` gives `9.7735` arrival and `9.7992` takeoff, matching PySpark's `9.7735` to `0.000` min across all `40` hubs.
+- **Gain retention.** Replacing arrival-hour destination weather with takeoff-hour destination weather costs `0.026` min MAE (`0.037` min RMSE), retaining `98.9%` of the total gain over no-change (`2.244 / 2.269` min). Under `LIFR` fog, takeoff-time weather (`11.619` min MAE) slightly beats arrival-time weather (`11.666` min) because fog banks and Ground Delay Programs often begin prior to takeoff.
+- **Re-scoring scope.** This test re-scores the arrival-trained 90-tree GBT rather than retraining a separate ensemble on takeoff-hour weather.
 
-- **98.9% gain retention without look-ahead:** Switching destination weather from arrival hour (`9.773` min) to takeoff hour (`9.799` min) costs only `0.026` min MAE (`0.037` min RMSE), retaining **98.9%** of the total improvement over no-change (`2.244 / 2.269` min).
-- **Where weather matters:** While weather adds `1.12%` to overall average MAE (where 88.4% of flights land in clear VFR skies), its operational leverage sits in storm tails, low ceilings, and high winds (Section 3.0d). Under LIFR ceilings, takeoff-time weather (`11.619` min MAE) slightly beats arrival-time weather (`11.666` min) because coastal fog and ground delay programs often exist before pushback.
+### 3.3 Three-way weather-regime and wind-tier synthesis
 
-### 3.0d Three-way weather-regime and wind-tier synthesis (`models/weather_regime_insights.csv`, `models/wind_tier_insights.csv`)
-
-Stratifying the `3,034,193` matched 2024 flights (`99.8%` NOAA destination match rate) separates **network-wide delay volume** from **per-flight disruption severity**. Severe airborne loss is defined strictly as `delta_delay > 15` min (`194,060` flights across matched records).
+Stratifying all `3,034,193` weather-matched `2024` flights (`99.8%` NOAA destination match rate) separates **total volume**, **per-flight risk rate**, and **per-flight severity**. Severe airborne loss is strictly `delta_delay > 15` min (`194,060` flights).
 
 **By FAA destination ceiling and visibility category (`models/weather_regime_insights.csv`):**
 
-| Flight Category | Flights | Share | Mean Dep | Mean Arr | Mean Delta | Early >5m | Late >15m | P90 Delta | NC MAE | GBT Takeoff MAE | GBT Arrival MAE | Net Arr Delay Share | Pos Arr Delay Share | Severe Loss >15m (n) | Severe Loss Share |
+| Flight category | Flights | Share | Mean Dep | Mean Arr | Mean Delta | Early >5m | Late >15m | P90 Delta | NC MAE | GBT Takeoff MAE | GBT Arrival MAE | Net Arr Delay Share | Pos Arr Delay Share | Severe Loss >15m (n) | Severe Loss Share |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | VFR | 2,682,393 | 88.41% | +13.37 | +7.20 | -6.18 | 58.23% | 5.94% | +10.0 | 11.998 | 9.639 | 9.610 | 82.68% | 86.37% | 159,267 | 82.07% |
 | MVFR | 208,705 | 6.88% | +13.31 | +9.36 | -3.95 | 51.29% | 8.51% | +14.0 | 11.997 | 10.515 | 10.501 | 8.37% | 7.33% | 17,763 | 9.15% |
@@ -132,30 +131,26 @@ Stratifying the `3,034,193` matched 2024 flights (`99.8%` NOAA destination match
 
 **By destination surface wind-speed tier (`models/wind_tier_insights.csv`):**
 
-| Wind Tier | Flights | Share | Mean Dep | Mean Arr | Mean Delta | Early >5m | Late >15m | P90 Delta | Net Arr Delay Share | Pos Arr Delay Share | Severe Loss >15m (n) | Severe Loss Share |
+| Wind tier | Flights | Share | Mean Dep | Mean Arr | Mean Delta | Early >5m | Late >15m | P90 Delta | Net Arr Delay Share | Pos Arr Delay Share | Severe Loss >15m (n) | Severe Loss Share |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | `<5 m/s` Calm | 2,134,774 | 70.36% | +13.07 | +6.87 | -6.20 | 58.20% | 5.86% | +10.0 | 62.81% | 67.48% | 125,019 | 64.42% |
 | `5-10 m/s` Moderate | 854,230 | 28.15% | +14.22 | +9.17 | -5.06 | 55.23% | 7.46% | +12.0 | 33.53% | 30.15% | 63,753 | 32.85% |
 | `10-15 m/s` Strong | 44,470 | 1.47% | +20.79 | +18.37 | -2.42 | 49.21% | 11.48% | +18.0 | 3.50% | 2.28% | 5,105 | 2.63% |
 | `>=15 m/s` Gale | 719 | 0.02% | +45.02 | +51.11 | +6.09 | 33.52% | 25.45% | +31.0 | 0.16% | 0.08% | 183 | 0.09% |
 
-Key operational takeaways:
+Three-way operational synthesis:
 
-- **Volume versus severity:** Degraded ceiling and visibility regimes (`MVFR + IFR + LIFR`) affect `351,800` flights (`11.59%` of matched traffic) yet generate `17.32%` of net arrival delay, `13.62%` of positive arrival delay minutes, and `17.92%` (`34,793` flights) of all severe airborne losses (`> 15` min). Moving from VFR to IFR more than doubles average arrival delay (`+7.20` to `+15.48` min) and severe loss rate (`5.94%` to `12.29%`) while erasing three-quarters of normal airborne recovery (`-6.18` to `-1.51` min).
-- **Gale-force severity cliff:** Destination winds `>= 15 m/s` occur on just `719` flights (`0.02%` of traffic, `0.08%` of positive arrival delay minutes) but inflict the harshest per-flight shock: average arrival delay jumps past `51.1` min, mean `delta_delay` flips from recovery to `+6.09` min net airborne loss, and `25.45%` of flights lose more than 15 minutes in the air (`P90 +31.0` min).
-- **LIFR completed-flight survivor bias:** LIFR (`+13.27` min arrival delay, `-2.17` min delta, `11.31%` late `>15` min) dips slightly below IFR (`+15.48` min, `-1.51` min, `12.29%`) because completed-flight records drop cancelled and diverted trips during severe airport closures, combined with early-morning coastal fog banks and pre-departure ground stops.
+1. **Total volume.** Clear `VFR` accounts for `88.41%` of flights, so it carries `86.37%` of all positive arrival-delay minutes and `82.07%` (`159,267`) of all severe airborne losses. Non-VFR regimes (`MVFR`, `IFR`, and `LIFR`) cover `11.59%` of traffic (`351,800` flights) yet generate a disproportionate `17.93%` (`34,793`) of severe losses, `17.32%` of net arrival delay, and `13.63%` of positive arrival-delay minutes (`7.33 + 3.95 + 2.34 = 13.62%` from rounded cells).
+2. **Per-flight risk rate.** Dropping from `VFR` to `IFR` more than doubles average arrival delay (`+7.20` to `+15.48` min) and severe airborne loss rate (`5.94%` to `12.29%`) while erasing three-quarters of normal airborne recovery (`-6.18` to `-1.51` min). `LIFR` dips slightly below `IFR` (`+13.27` min arrival delay, `11.31%` severe loss) because BTS completed-flight logs omit cancelled and diverted flights during dense fog closures.
+3. **Per-flight severity.** Gale-force winds (`>= 15 m/s`) hit only `719` flights (`0.02%` of traffic and `0.08%` of positive delay volume), yet push average arrival delay to `+51.11` min, flip mean `delta_delay` to `+6.09` min net loss, and push `25.45%` of flights past `15` minutes lost (`P90 +31.0` min).
 
-### 3.1 Error analysis, weekday patterns, and full 40-hub breakdown
+### 3.4 Full 40-hub breakdown, delay buckets, weekdays, and walkthrough
 
-`pipeline/04_error_analysis.py` scores the served 90-tree champion GBT (`models/gbt_pipeline_v1`) across all `3,041,312` flights in 2024 (`40` hubs). Weighted over all hubs, its MAE is **9.774 min**, matching `models/training_metrics.json`. `scripts/compute_v3_tables.py` reproduces every hub's `mae_gbt`, `mae_lane_mean`, `mae_no_change`, `bias_gbt`, and `mean_delta_delay` to `0.000` min in pure Python.
+`pipeline/04_error_analysis.py` scores `models/gbt_pipeline_v1` across all `3,041,312` flights in `2024`, yielding a flight-weighted MAE of `9.774` min (`models/training_metrics.json`). `scripts/compute_v3_tables.py` reproduces every hub's MAE, bias, and mean delta to `0.000` min in pure Python. Compare hubs by rates and errors rather than raw counts, since `ATL` (`163,095`) handles `8.8x` the commercial departures of `MEM` (`18,576`).
 
-**Threshold note (`>= 15` min vs. strictly `> 15` min):** `models/error_by_bucket.csv` (`pipeline/04_error_analysis.py`) assigns lower-edge-inclusive intervals (`delta_delay >= 15.0`), so `late >15 min` covers `211,439` flights (**7.0%** / `6.95%`). All v3 analytics tables (`hub_summary_40.csv`, `weekday_insights_2024.csv`, `temporal_stability_2024.csv`, `weather_regime_insights.csv`, `wind_tier_insights.csv`) use strictly `delta_delay > 15.0`, yielding **6.4%** (`6.39%` across all `3,041,312` flights; `6.40%` across `3,034,193` weather-matched flights).
+**Full 40-hub table (`models/hub_summary_40.csv`, `grouping_axis = Origin`, sorted by GBT MAE descending):**
 
-**Full 40-hub breakdown (`models/hub_summary_40.csv`, `grouping_axis = Origin`, sorted by GBT MAE descending):**
-
-Compare hubs by **rates and errors** (`Mean Dep`, `Mean Arr`, `Mean Delta`, `Early >5m`, `Late >15m`, and MAE) rather than raw flight counts, because commercial hub volume spans `8.8x` from `ATL` (`163,095`) to `MEM` (`18,576`).
-
-| Hub | Hub Name | Flights (Origin) | Mean Dep | Mean Arr | Mean Delta | Early >5m | Late >15m | GBT MAE | Lane-Mean MAE | No-Change MAE | GBT Bias |
+| Hub | Hub name | Flights | Mean Dep | Mean Arr | Mean Delta | Early >5m | Late >15m | GBT MAE | Lane-Mean MAE | No-Change MAE | GBT Bias |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | JFK | New York JFK | 85,475 | +12.21 | +2.73 | -9.48 | 64.52% | 8.49% | 13.319 | 14.107 | 17.154 | -0.980 |
 | EWR | Newark Liberty | 89,769 | +15.11 | +7.56 | -7.56 | 62.99% | 8.30% | 12.228 | 13.022 | 15.478 | -0.251 |
@@ -198,24 +193,21 @@ Compare hubs by **rates and errors** (`Mean Dep`, `Mean Arr`, `Mean Delta`, `Ear
 | ONT | Ontario CA (Freight Hub) | 21,524 | +9.37 | +3.60 | -5.77 | 57.66% | 4.27% | 8.045 | 8.318 | 10.287 | +0.602 |
 | SMF | Sacramento | 42,195 | +9.33 | +4.16 | -5.16 | 55.08% | 3.87% | 7.361 | 7.545 | 9.338 | +0.142 |
 
-- **2.6x hub padding spread and universal GBT wins:** Mean airborne recovery spans `2.58x` from `JFK` (`-9.48` min) to `SAN` (`-3.67` min). Northeast airspace hubs remain hardest (`JFK` `13.32` min is `81%` higher than `SMF` `7.36` min). The tuned GBT beats both no-change and the lane-mean baseline at **all 40 of 40 hubs**, cutting `0.12` min (`AUS`) to `0.79` min (`EWR`, `JFK`, `PHL`) off the lane-mean error.
+Mean airborne recovery spans `2.58x` from `JFK` (`-9.48` min) to `SAN` (`-3.67` min). Congested Northeast gateways carry the highest errors (`JFK` `13.32` min is `81%` higher than `SMF` `7.36` min). Opposite directions on the same airport pair (`models/corridor_asymmetry.csv`) diverge by up to `9.01` min (`SDF` to `BOS`), `8.24` min (`TPA` to `SFO`), `8.12` min (`SLC` to `SFO`), and `7.81` min (`DCA` to `JFK`).
 
-**By actual outcome (`models/error_by_bucket.csv`, `3,041,312` 2024 flights, lower-edge-inclusive `>= 15` min):**
+**By actual delay bucket (`models/error_by_bucket.csv`, lower-edge-inclusive `>= 15` min):**
 
 | Actual delta delay | Flights | Share | GBT MAE | Lane-mean MAE | No-change MAE | GBT bias |
 |---|---:|---:|---:|---:|---:|---:|
 | Early >15 min | 651,055 | 21.4% | 14.41 | 15.60 | 22.20 | +14.40 |
-| Early 5-15 min | 1,089,815 | 35.8% | 4.58 | 4.70 | 10.31 | +3.87 |
+| Early 5 to 15 min | 1,089,815 | 35.8% | 4.58 | 4.70 | 10.31 | +3.87 |
 | Within 5 min | 782,469 | 25.7% | 5.42 | 4.78 | 2.61 | -4.65 |
-| Late 5-15 min | 306,534 | 10.1% | 14.07 | 14.61 | 8.67 | -13.85 |
+| Late 5 to 15 min | 306,534 | 10.1% | 14.07 | 14.61 | 8.67 | -13.85 |
 | Late >15 min (`>= 15`) | 211,439 | 7.0% | 32.16 | 35.48 | 29.48 | -32.06 |
 
-*(Bias is prediction minus actual; negative means the model predicted too little delay.)*
+Bias equals prediction minus actual, so negative bias means the model under-predicted delay. The overall `18.8%` MAE reduction comes from the `57.2%` (`1,740,870`) of flights that recover more than `5` minutes airborne. On flights losing `>= 15` min airborne (`7.0%` inclusive; `6.4%` strictly `> 15` min), GBT under-predicts by `32.06` min on average (`32.16` vs. `29.48` min no-change MAE, though still ahead of lane mean at `35.48` min).
 
-- **The overall 18.8% MAE reduction comes from the 57.2% of flights (`1,740,870`) that recover more than 5 minutes in the air.** On on-time and late-worsening flights, predicting 0 has lower conditional error, though GBT still beats the lane mean in both late buckets (`32.16` vs `35.48` min in `late >15 min`).
-- **Severe in-air delays remain missed.** Flights losing `>= 15` min airborne (`7.0%` inclusive; `6.4%` strictly `> 15` min) are under-predicted by `32.06` min on average (`32.16` vs `29.48` min no-change MAE), confirming the model is a normal-operations ETA adjuster rather than a severe-storm alarm.
-
-**2024 weekday breakdown (`models/weekday_insights_2024.csv`, Spark `dayofweek`: 1=Sunday to 7=Saturday, strictly `> 15` min):**
+**By weekday (`models/weekday_insights_2024.csv`, Spark `dayofweek`: `1=Sunday` to `7=Saturday`, strictly `> 15` min):**
 
 | Weekday | Spark DOW | Flights | Share | Mean Dep | Mean Arr | Mean Delta | Late >15m | No-Change MAE | Lane-Mean MAE | GBT Takeoff MAE | GBT Arrival MAE |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -227,18 +219,17 @@ Compare hubs by **rates and errors** (`Mean Dep`, `Mean Arr`, `Mean Delta`, `Ear
 | Saturday | 7 | 392,118 | 12.89% | +13.37 | +6.90 | -6.47 | 6.05% | 12.355 | 10.316 | 9.833 | 9.806 |
 | Sunday | 1 | 446,771 | 14.69% | +15.37 | +9.57 | -5.79 | 6.30% | 11.926 | 10.113 | 9.723 | 9.702 |
 
-- **Midweek trough versus end-of-week peak:** Tuesday (`+4.38` min mean arrival delay) and Wednesday (`+5.20` min) are cleanest, whereas Thursday carries the highest severe airborne loss rate (`7.06%`) and Friday carries the highest mean arrival delay (`+10.59` min). GBT beats both baselines on all 7 weekdays under both arrival and takeoff weather.
+Tuesday (`+4.38` min arrival delay) and Wednesday (`+5.20` min) are cleanest. Thursday records the peak severe airborne loss rate (`7.06%`), and Friday records the highest mean arrival delay (`+10.59` min). GBT beats both baselines on every weekday under both arrival and takeoff weather.
 
-**By hour and season (`models/error_by_hour.csv`, `models/monthly_insights_2024.csv`):**
+**By hour, month, and real-flight UTC walkthrough (`models/error_by_hour.csv`, `models/monthly_insights_2024.csv`, `models/real_flight_walkthrough_2024.json`):**
 
-- Error peaks for late-evening departures around `22:00` to `00:00` UTC (MAE `10.40` to `10.65` min) and reaches its trough around `09:00` to `10:00` UTC (`8.52` to `8.70` min).
-- Weighted monthly MAE ranges from `8.75` min (October) to `10.74` min (January). October is calmest (`-1.34` min mean arrival delay, `4.18%` strictly `> 15` min loss), whereas convective storms lift July arrival delay to `+20.34` min, compress May airborne recovery to `-3.94` min, and push severe losses to `8.14%` (May) and `7.96%` (July). The largest single month-hub bias is `BOS` in February (`+5.43` min).
-
-The dashboard's **Model Insights** tab renders the 40-hub tables and seasonality heatmap.
+- Hourly MAE peaks for late-evening departures at `22:00` to `00:00` UTC (`10.40` to `10.65` min) and troughs around `09:00` to `10:00` UTC (`8.52` to `8.70` min).
+- Monthly MAE spans `8.75` min (`October`) to `10.74` min (`January`). `October` is calmest (`-1.34` min arrival delay, `4.18%` strictly `> 15` min loss), whereas convective weather pushes `July` arrival delay to `+20.34` min, compresses `May` recovery to `-3.94` min, and lifts severe losses to `8.14%` (`May`) and `7.96%` (`July`).
+- On the concrete UTC join trace (`AS 41`, `JFK` to `SFO`, `2,586` mi, Dec 22, 2024), leaving `19` min late at `22:17` UTC and crossing midnight to `04:12` UTC on Dec 23 aligns `KJFK` `22:00` UTC (`VFR`, `6.2 m/s`, `22 km` ceiling) with `KSFO` `04:00` UTC (`MVFR`, `4.6 m/s`, `701 m` ceiling) or `KSFO` `22:00` UTC (`MVFR`, `914 m`). The flight actually recovered `13` min (`ArrDelay = +6` min). Tuned GBT predicts `-10.10` min with arrival weather (`2.90` min error) and `-14.27` min with takeoff-only weather (`1.27` min error), versus `13.0` min error for no-change.
 
 ## 4. Pipeline benchmark
 
-12 configurations, 4 steady-state batches each, 48 batches in total, captured on the earlier **24-hub** pipeline prior to the 40-hub expansion (`hub_count = 24` recorded explicitly in `benchmark/results/benchmark_summary.csv`). Config names read `c<cores>_sp<shuffle partitions>_r<producer rate>_mo<max offsets per trigger>`.
+The benchmark covers 12 configurations and 4 steady-state micro-batches per configuration (`48` batches total), recorded on the earlier `24`-hub pipeline before expanding to `40` hubs (`hub_count = 24` in `benchmark/results/benchmark_summary.csv`). Config labels follow `c<cores>_sp<shuffle partitions>_r<producer rate>_mo<max offsets per trigger>`.
 
 | Config | Mean throughput (rec/s) | p50 batch (ms) | p95 batch (ms) | Median p95 E2E latency (ms) |
 |---|---|---|---|---|
@@ -257,103 +248,94 @@ The dashboard's **Model Insights** tab renders the 40-hub tables and seasonality
 
 What the data supports:
 
-- **Best config:** `c4_sp8_r5000_mo20000` reaches **4,448 records/s** (`hub_count = 24`).
-- **Batch compute time vs. end-to-end latency:** On `c4_sp8_r5000_mo20000`, Spark micro-batch compute time stays tight (`p50 = 3.5 s`, **`p95 = 3.9 s`** / `3,923 ms`), whereas end-to-end latency (**`p95 = 9.0 s`** / `8,967 ms`; `6.4` to `13.0 s` across the sweep) includes Kafka queue backlog wait time ahead of each micro-batch trigger.
-- **Cores:** 4 cores vs. 2 at the same settings (`sp8`, `r5000`, `mo20000`): `4,448` vs. `3,640` rec/s, about **22% higher**.
-- **Shuffle partitions:** 8 vs. 64 at 2 cores (`r5000`, `mo20000`): `3,640` vs. `3,484` rec/s, within 5% (no clear effect at `mo20000`; noisier at `mo5000` over 4 batches).
-- **Producer rate:** At `1,000` rec/s every config lands near `1,200` to `1,400` rec/s, measuring arrival-rate pacing rather than pipeline saturation. Only `5,000` rec/s runs reveal a capacity ceiling.
-- **Max offsets per trigger:** At `5,000` rec/s, raising `maxOffsetsPerTrigger` from `5,000` to `20,000` lifts throughput `2.0x` to `2.7x` (for example `1,335` to `3,640` rec/s at 2 cores) by amortizing per-batch Parquet commits across larger micro-batches.
+- **Peak throughput.** `c4_sp8_r5000_mo20000` sustains `4,448` records/s (`hub_count = 24`).
+- **Batch compute versus end-to-end latency.** On `c4_sp8_r5000_mo20000`, Spark micro-batch compute stays fast (`p50 = 3.48` s, `p95 = 3.92` s), while end-to-end `p95` latency (`8.97` s; `6.38` to `13.04` s across the sweep) includes Kafka queue wait time ahead of each micro-batch trigger.
+- **CPU core scaling.** Moving from `2` to `4` cores at `sp8`, `r5000`, `mo20000` lifts throughput `22%` (`3,640` to `4,448` rec/s).
+- **Shuffle partitions.** Comparing `sp8` (`3,640` rec/s) to `sp64` (`3,484` rec/s) at `2` cores and `mo20000` stays within `5%`, while smaller batches (`mo5000`) show higher run-to-run noise across 4 batches.
+- **Producer rate versus capacity ceiling.** At `1,000` rec/s every configuration clusters between `1,203` and `1,376` rec/s because arrival pacing limits intake. Only `5,000` rec/s runs saturate the stream processor.
+- **Micro-batch cap amortization.** At `5,000` rec/s, raising `maxOffsetsPerTrigger` from `5,000` to `20,000` lifts throughput `2.0x` to `2.7x` (`1,335` to `3,640` rec/s at `2` cores) by amortizing Parquet commit overhead.
 
-## 5. Correctness tests
+## 5. Automated correctness suite
 
-`pytest` collects **86 tests** across 11 files in `.github/workflows/ci.yml`, split into **76 pure-Python tests** and **10 Spark JVM integration tests**.
+`pytest` collects `86` tests across `11` files in `.github/workflows/ci.yml` (`76` pure-Python checks plus `10` Spark JVM integration tests).
 
-| Area | Tests | What it proves |
+| Area | Tests | Verified behavior |
 |---|---|---|
-| Repeat-safe Gold writes | 3 (`test_dedupe_spark.py`, real Spark) | Duplicates inside a batch are dropped, rows already in Gold are dropped, and **replaying the same batch adds 0 rows** |
-| Error analysis tables | 2 (`test_error_analysis_spark.py`, real Spark) | Per-bucket and per-hub MAE, bias, and baseline comparisons match expected aggregations |
-| Live Spark processing & GBT parity | 5 (`test_live_processor_spark.py`, real Spark) | Latest `fetched_at` snapshot isolation, `icao24` deduplication, zero-traffic hub emission, multi-hour/STOP FAA severity parsing, and pure-Python `SparkGBTModel` parity within `1e-9` of PySpark `PipelineModel.transform()` |
-| Live radar, FAA outage, `SparkGBTModel`, and producer | 22 (`test_live_radar_and_producer.py`) | Snapshot-anchored FAA freshness, multi-hour GDP and `STOP:EQ` range parsing, HTTP `429` `Retry-After` cooldowns, Kafka sink isolation, `120s` weather interval, pure-Python 90-tree recursive parity (`1e-12`), directional `lane_mean.parquet` lookup, `--config` forwarding, and benchmark CSV loading |
-| Train/serve, tuning, and 40-hub contracts | 17 (`test_pipeline_contracts.py`) | Canonical 40-hub registry parity, local `flight_date` across UTC rollovers, `resolve_gbt_params` and `should_accept` overfitting gates, dynamic UI counts, and `spark.sql.session.timeZone=UTC` across all Spark builders |
-| Config consistency | 10 (`test_config.py`) | Both configs list all 8 weather features, stream year is disjoint from train years, 40-hub YAML parity, and NOAA 2024 station coverage |
-| Output isolation and reset | 9 (`test_stream_utils.py`) | Isolated benchmark output roots and atomic `--reset` path validation |
-| Dashboard story helpers | 9 (`test_dashboard_helpers.py`) | Weather buckets, "so what" narrative copy, thin-lane filtering, and benchmark headlines match measured inputs |
-| Model insight helpers | 6 (`test_model_insights.py`) | Feature importances sum cleanly by group, 40-hub MAE gain sorts properly, and summary copy handles edge cases |
-| Benchmark & live-vs-historical parity | 3 (`test_benchmark_summary_matches_evaluation.py`, `test_live_vs_historical.py`) | Section 4 table matches `benchmark_summary.csv` and live-vs-historical summary states all caveats |
+| Repeat-safe Gold writes | 3 (`test_dedupe_spark.py`, Spark) | Drops intra-batch duplicates and rows already in Gold; replaying a batch adds `0` rows |
+| Error analysis tables | 2 (`test_error_analysis_spark.py`, Spark) | Validates per-bucket and per-hub MAE, bias, and baseline aggregations |
+| Live Spark processing and GBT parity | 5 (`test_live_processor_spark.py`, Spark) | Snapshot isolation, `icao24` dedupe, zero-traffic hub emission, multi-hour and `STOP:EQ` FAA parsing, and pure-Python `SparkGBTModel` parity within `1e-9` |
+| Live radar, FAA parser, `SparkGBTModel`, producer | 22 (`test_live_radar_and_producer.py`) | Snapshot-anchored FAA freshness, multi-hour GDP and `STOP:EQ` ranges, `HTTP 429` cooldowns, sink isolation, `120s` weather polling, 90-tree parity (`1e-12`), directional `lane_mean.parquet` lookup, and benchmark CSV loading |
+| Train/serve, tuning, and 40-hub contracts | 17 (`test_pipeline_contracts.py`) | Canonical 40-hub registry parity, local `flight_date` UTC rollovers, overfitting gates, dynamic UI counts, and `UTC` session config across Spark builders |
+| Config consistency | 10 (`test_config.py`) | Both configs list all `8` weather features, stream year is disjoint from train years, 40-hub YAML parity, and `2024` NOAA station coverage |
+| Output isolation and reset | 9 (`test_stream_utils.py`) | Isolated benchmark output roots and atomic `--reset` guardrails |
+| Dashboard story helpers | 9 (`test_dashboard_helpers.py`) | Weather buckets, narrative copy, thin-lane filtering, and benchmark headlines |
+| Model insight helpers | 6 (`test_model_insights.py`) | Feature group totals, 40-hub MAE gain ordering, and empty-table edge cases |
+| Benchmark and live parity | 3 (`test_benchmark_summary_matches_evaluation.py`, `test_live_vs_historical.py`) | Verifies Section 4 matches `benchmark_summary.csv` and live summary states caveats |
 
-The 76 pure-Python tests run in ~2 seconds without starting a JVM. GitHub Actions runs the full 86-test suite on Ubuntu with Java 17 and PySpark 3.5.1.
+## 6. Limitations mapped to study objectives
 
-## 6. Limits: what we cannot claim
+1. **Excluded cancellations (Obj. 1, 3).** BTS filtering (`Cancelled == 0`, `Diverted == 0`) retains completed flights only. Heavy cancellations under dense fog remove the worst legs, causing `LIFR` (`11.31%` severe loss, `+13.27` min arrival delay) to appear milder than `IFR` (`12.29%`, `+15.48` min) in Section 3.3.
+2. **Freight proxy (All).** Commercial flights stand in for proprietary night-sort cargo and trucking telematics, though `<= 9.46` min MAE across all five express cargo hubs (`CVG`, `MEM`, `SDF`, `IND`, `ONT`) provides partial proxy support.
+3. **Severe-tail miss and 2024 validation overlap (Obj. 4).** Flights losing `>= 15` min airborne (`7.0%` inclusive; `6.4%` strictly `> 15` min) suffer `32.16` min GBT MAE (`-32.06` min bias) versus `29.48` min for no-change, confirming regression is an ETA adjuster rather than a storm alarm. In addition, `scripts/tune_gbt.py` selected depth `8` on `2024` rather than a separate `2025` blind test year.
+4. **Observed arrival weather, re-scoring without retraining, and no bootstrap intervals (Obj. 3, 4).** Training joins observed NOAA arrival-hour readings rather than archived TAF forecasts (`1.12%` depth-5 upper bound). The `9.799`-min takeoff test re-scores the arrival-trained 90-tree GBT rather than retraining on takeoff weather, and no bootstrap confidence intervals were computed.
+5. **24-hub 4-batch benchmark and exploratory live sample (Obj. 5).** `benchmark/results/benchmark_summary.csv` (`hub_count = 24`) measures `4` micro-batches per config on the earlier `24`-hub pipeline, with Kafka queue wait included in end-to-end latency; a longer `40`-hub soak test remains future work. The `505`-flight Nov 5 to 6 live sample reflects one calm evening scored by the midterm proxy rather than storm-day Spark GBT validation.
+6. **Clear-sky 3/6 stress ceiling and dispatch feedback (Obj. 5).** Summing weather (`0` to `3`) and FAA (`0` to `3`) severity caps clear-sky (`VFR`) nationwide FAA groundings at `3/6` (`Strained`) rather than `Severe` (`5` to `6`), requiring an explicit outage override. Post-takeoff ground decisions cannot change an airborne plane's landing time, though slow dock turns propagate into later rotations.
 
-Mapped explicitly to Objectives 1 to 5:
+## 7. Live validation and Nov 13 FAA grounding audit
 
-1. **Objective 1 (Commercial flights as freight proxy).** Historical records measure commercial passenger flights across 40 U.S. hubs (`config/hubs.py`). Extending these findings to dedicated night-sort air cargo fleets (`MEM`, `SDF`, `IND`, `ONT`) or highway trucking telematics is a domain proxy assumption.
-2. **Objective 2 and 4 (2024 validation and hyperparameter-selection overlap).** The 5-stage coarse search (`scripts/tune_gbt.py`) selected the depth-8 GBT champion on the `2024` chronological validation set (`3,041,312` flights) rather than a third post-2024 test year. Consistent gains across Q1 to Q4 and H1/H2 (`models/temporal_stability_2024.csv`) plus a `+0.016` min excess train-to-validation gap constrain selection optimism, but blind multi-year generalization requires 2025+ data.
-3. **Objective 3 (LIFR completed-flight survivor bias).** Filtering out cancelled and diverted flights (`Cancelled == 0`, `Diverted == 0`) leaves only completed legs. Under LIFR ceilings, heavy cancellations and diversions remove the worst-hit trips, causing completed-flight LIFR arrival delay (`+13.27` min) to dip slightly below IFR (`+15.48` min).
-4. **Objective 3 and 4 (Modest `1.12%` average weather gain and observed arrival-hour weather).** Adding all 8 weather features cuts depth-5 GBT average MAE by `1.12%` (`0.112` min) using observed NOAA ISD arrival-hour readings (`sched_arr_hour_utc`), an upper bound over archived TAF forecasts. Re-scoring with strictly takeoff-time destination weather retains `98.9%` (`9.799` vs. `9.773` min), and weather's real leverage sits in ceiling and wind tails rather than calm VFR averages.
-5. **Objective 4 (Severe-tail under-prediction).** Flights losing `>= 15` min airborne (`7.0%` in `error_by_bucket.csv`; `6.4%` strictly `> 15` min) suffer `32.16` min GBT MAE (`-32.06` min bias) versus `29.48` min for no-change. Point tree regression is a normal-operations ETA adjuster, not a severe-storm or closure alarm.
-6. **Objective 5 (24-hub 4-batch benchmark scope and Kafka queue backlog).** `benchmark/results/benchmark_summary.csv` (`hub_count = 24`) measures 4 active micro-batches per config in a single sweep on the earlier 24-hub model. Differences under ~20% (such as `sp8` vs `sp64`) are within run noise, and end-to-end p95 latency (`6.4` to `13.0` s) includes Kafka queue wait time (`p95` batch compute time is `3.2` to `5.4` s). A longer 40-hub soak test remains future work.
-7. **Objective 5 (Exploratory 505-flight live check).** `models/live_vs_historical.csv` captures `505` landed FlightAware flights across 11 sessions on one calm evening (Nov 5 to 6, 2026), scored by the midterm rule proxy prior to wiring pure-Python `SparkGBTModel` (`live/spark_gbt_scorer.py`). It is an exploratory sanity check, not a storm-day live accuracy benchmark.
-8. **Objective 5 (Clear-sky `3/6` Hub Stress Index cap and prediction labels).** Because the additive `0` to `6` Hub Stress Index sums weather (`0` to `3`) and FAA (`0` to `3`) severity, clear-sky (`VFR`, weather `0`) nationwide equipment groundings cap at `3/6` (`Strained`) rather than `Severe` (`5` to `6`), motivating a standalone critical-outage override. Replay dashboard views show predictions unless labeled as actuals.
+### 7.1 Exploratory live check (Nov 5 to 6, 2026)
 
-## 7. Reproduce
+`models/live_vs_historical.csv` and `models/live_vs_historical.json` archive `505` landed FlightAware AeroAPI flights across `11` sessions on one calm evening (`2026-11-05T21:20:59Z` to `2026-11-06T02:18:38Z`), compared against the `3,041,312`-flight `2024` validation set. Those archived rows were scored by the midterm rule proxy before `live/aeroapi_predictor.py` switched to pure-Python `SparkGBTModel` (`models/gbt_pipeline_v1`) for all new captures.
 
-```bash
-python -m pytest -v                                                              # full 86-test suite (Linux / Colab)
-python -m pytest -q                                                              # 76 pure-Python tests (no JVM / Spark)
-python pipeline/01_batch_train.py --config config/pipeline_config_colab.yaml --cache-dir /content/cache_40hubs
-python scripts/tune_gbt.py --config config/pipeline_config_colab.yaml --cache-dir /content/cache_40hubs
-python pipeline/04_error_analysis.py --config config/pipeline_config_colab.yaml  # 40-hub error tables
-python scripts/compute_final_insights.py                                         # takeoff weather, monthly, corridor tables
-python scripts/compute_v3_tables.py                                              # 3-way weather, weekday, 40-hub, stability, walkthrough, Nov 13 audit
-python benchmark/run_benchmark.py --config config/pipeline_config_colab.yaml     # streaming benchmark
-python live/eval_live_vs_historical.py                                           # live vs. 2024 table (needs data/live_recordings)
-```
-
-## 8. Exploratory live check vs. history (`models/live_vs_historical.*`)
-
-**Question:** Do the airborne recovery patterns observed across `2018` to `2024` history appear on live flights?
-
-`models/live_vs_historical.csv` and `models/live_vs_historical.json` archive an **exploratory** check across `505` landed FlightAware AeroAPI flights collected over 11 sessions on one calm evening (`2026-11-05T21:20:59Z` to `2026-11-06T02:18:38Z`), compared against the full 40-hub 2024 chronological validation set (`3,041,312` flights). Those archived live rows were scored by the midterm rule proxy **before** `live/aeroapi_predictor.py` was upgraded to load `models/gbt_pipeline_v1` and `models/lane_mean.parquet` directly via `live/spark_gbt_scorer.py` for all new captures.
-
-| Model | Features | Live MAE (`505` calm-evening flights) | 2024 Val MAE (`3,041,312` flights, 40 hubs) | Live vs. No-Change | 2024 vs. No-Change |
+| Model | Features | Live MAE (`505` calm-evening flights) | 2024 Val MAE (`3,041,312` flights) | Live vs. no-change | 2024 vs. no-change |
 |---|---:|---:|---:|---:|---:|
 | Baseline 1: Predict 0 (No Change) | 0 | 12.19 | 12.04 | 0.0% | 0.0% |
 | Baseline 2: Historical Route Mean | 1 | 9.66 | 10.19 | +20.7% | +15.4% |
-| Live: Nov 5-6 proxy / 2024: Tuned Spark GBT (90 trees, depth 8) | 14 | 9.67 | 9.77 | +20.7% | +18.8% |
+| Live: Nov 5 to 6 proxy / 2024: Tuned Spark GBT (`90` trees, depth `8`) | 14 | 9.67 | 9.77 | +20.7% | +18.8% |
 
-What this exploratory check supports (and does not support):
+On that calm evening, `77.2%` of flights recovered time airborne (mean `-8.45` min; only `12` flights lost `> 15` min), and the midterm proxy (`9.67` min) matched the route average (`9.66` min). Treat this sample as an exploratory sanity check separate from the `2024` Spark GBT evaluation.
 
-- **Schedule recovery appears live on a calm evening.** On this 505-flight sample, `77.2%` arrived earlier than their departure delay implied (mean `delta_delay = -8.45` min), and route-level historical adjustment cut MAE from `12.19` to `9.66` min (`+20.7%`).
-- **Separate from the 2024 GBT evaluation.** Because the archived Nov 5 to 6 rows predate wiring `SparkGBTModel` and reflect a single calm evening (only `12` flights lost `> 15` min airborne), we report this check as exploratory rather than a live storm-day benchmark of the 90-tree GBT. All new AeroAPI captures now execute `models/gbt_pipeline_v1` directly in pure Python (`tests/test_live_radar_and_producer.py`).
+### 7.2 Nov 13, 2026 nationwide FAA grounding audit (`models/nov13_outage_summary.json`)
 
-## 8b. Nov 13, 2026 nationwide FAA grounding audit (`models/nov13_outage_summary.json`)
+On November 13, 2026, a nationwide FAA telecom outage halted departures across U.S. airspace while `live/live_producer.py --record` captured OpenSky, FAA NAS, and NWS METAR feeds across all `40` hubs:
 
-On November 13, 2026, a nationwide FAA telecom and equipment outage grounded traffic across U.S. airspace while `live/live_producer.py --record` was capturing live OpenSky, FAA NAS, and NWS METAR streams across all 40 hubs:
+- **Pre-outage capture.** `live_session_20261113T151832Z.jsonl` (`15:18:32Z` to `20:53:30Z`, `335.0` min, `17` OpenSky snapshots, `109,441` flight records, `482` FAA records, `877` weather records).
+- **Outage capture.** `live_session_20261113T231609Z.jsonl` (`23:16:09Z` to `23:47:09Z`, `31.0` min, `13` OpenSky snapshots, `15,050` flight records, `372` FAA records, `640` weather records).
 
-- **Pre-outage session:** `data/live_recordings/live_session_20261113T151832Z.jsonl` (`15:18:32Z` to `20:53:30Z`, `335.0` min, `17` OpenSky snapshots, `109,441` flight records, `482` FAA records, `877` weather records).
-- **Outage session:** `data/live_recordings/live_session_20261113T231609Z.jsonl` (`23:16:09Z` to `23:47:09Z`, `31.0` min, `13` OpenSky snapshots, `15,050` flight records, `372` FAA records, `640` weather records).
+**Measured airspace traffic drop (`100 km` radius around 40 hubs):**
 
-**Measured airspace traffic drop (`100 km` Haversine radius around 40 hubs):**
-
-| Comparison | Before (UTC) | After (UTC) | Absolute Drop | Relative Drop |
+| Comparison | Before (UTC) | After (UTC) | Absolute drop | Relative drop |
 |---|---:|---:|---:|---:|
-| Opening-to-opening (`<= 100 km` of 40 hubs) | 2,611 (`15:18:33Z`) | 533 (`23:16:10Z`) | -2,078 | **-79.6%** (`79.59%`) |
-| Opening-to-opening (U.S. airborne total) | 5,923 (`15:18:33Z`) | 1,278 (`23:16:10Z`) | -4,645 | **-78.4%** (`78.42%`) |
-| Peak-to-trough (`<= 100 km` of 40 hubs) | 3,054 (`18:58:15Z`) | 436 (`23:46:09Z`) | -2,618 | **-85.7%** (`85.72%`) |
-| Opening-to-trough (`<= 100 km` of 40 hubs) | 2,611 (`15:18:33Z`) | 436 (`23:46:09Z`) | -2,175 | **-83.3%** (`83.30%`) |
+| Opening to opening (`<= 100 km` of 40 hubs) | 2,611 (`15:18:33Z`) | 533 (`23:16:10Z`) | -2,078 | -79.6% (`79.59%`) |
+| Opening to opening (U.S. airborne total) | 5,923 (`15:18:33Z`) | 1,278 (`23:16:10Z`) | -4,645 | -78.4% (`78.42%`) |
+| Peak to trough (`<= 100 km` of 40 hubs) | 3,054 (`18:58:15Z`) | 436 (`23:46:09Z`) | -2,618 | -85.7% (`85.72%`) |
+| Opening to trough (`<= 100 km` of 40 hubs) | 2,611 (`15:18:33Z`) | 436 (`23:46:09Z`) | -2,175 | -83.3% (`83.30%`) |
 
 **Captured outage-session FAA hub events (`live_session_20261113T231609Z.jsonl`):**
 
-Live auditing during the outage exposed and fixed three FAA duration-parsing and severity defects (multi-hour `"X hours and Y minutes"` strings, min-max midpoint ranges on `General Arrival/Departure Delay Info`, and `STOP:EQ` reason escalation), all locked down in `tests/test_live_radar_and_producer.py` and `tests/test_live_processor_spark.py`:
+Live auditing caught and fixed three FAA duration-parsing and severity bugs (multi-hour `"X hours and Y minutes"` strings, min-max range midpoints on `General Arrival/Departure Delay Info`, and `STOP:EQ` reason escalation), locked down in `tests/test_live_radar_and_producer.py` and `tests/test_live_processor_spark.py`.
 
-| Hub | Hub Name | FAA Delay Program | Peak Reason | Peak Parsed Delay | FAA Severity | Weather (at peak) | Hub Stress (max) |
+| Hub | Hub name | FAA delay program | Peak reason | Peak parsed delay | FAA severity | Weather at peak | Max hub stress |
 |---|---|---|---|---:|---:|---|---|
 | EWR | Newark Liberty | General Arrival/Departure Delay Info | `EQ:FAA` | 188.0 min (`3h 1m` to `3h 15m`) | 3 | MVFR (sev 1) | 4/6 (`Strained`) |
 | ORD | Chicago O'Hare | General Arrival/Departure Delay Info | `EQ:FAA` | 188.0 min (`3h 1m` to `3h 15m`) | 3 | VFR (sev 0) | 3/6 (`Strained`) |
 | IAH | Houston | General Arrival/Departure Delay Info | `TM Initiatives:STOP:EQ` | 173.0 min (`2h 46m` to `3h`) | 3 | VFR (sev 0) | 3/6 (`Strained`) |
 | SFO | San Francisco | Ground Delay Programs | `wind` | 138.0 min avg (`11h 30m` max) | 3 | VFR (sev 0) | 3/6 (`Strained`) |
-| SAN | San Diego | Ground Delay Programs | `airport volume` | 34.0 min avg (`1h 21m` max) | 2 | VFR -> IFR (sev 0 -> 2) | 4/6 (`Strained`; `2/6 Watch` at opening) |
+| SAN | San Diego | Ground Delay Programs | `airport volume` | 34.0 min avg (`1h 21m` max) | 2 | VFR to IFR (sev 0 to 2) | 4/6 (`Strained`; `2/6 Watch` at opening) |
 | BOS | Boston Logan | Ground Delay Programs | `airport volume` | 26.0 min avg (`1h 43m` max) | 2 | VFR (sev 0) | 2/6 (`Watch`) |
 
-**Architectural lesson (clear-sky `3/6` stress cap):** Even while nationwide traffic fell `-79.6%` to `-85.7%` and `ORD`, `IAH`, and `SFO` carried 2-to-3-hour FAA equipment stops or wind GDPs (`FAA severity = 3`), clear `VFR` skies contributed `0` weather points, capping the additive `0` to `6` Hub Stress Index at **`3/6` (`Strained`)** instead of `Severe` (`5` to `6`). Production alert policies therefore require an explicit non-weather critical-outage override whenever FAA issues a `STOP:EQ` or multi-hour equipment grounding.
+Clear `VFR` skies contributed `0` weather points during the grounding, capping `ORD`, `IAH`, and `SFO` at `3/6` (`Strained`) despite `2` to `3` hour FAA stops and a `79.6%` to `85.7%` traffic collapse. Production alert logic needs a non-weather critical-outage override whenever FAA issues `STOP:EQ` or multi-hour equipment stops.
+
+## 8. Reproduce all results
+
+```bash
+python -m pytest -v                                                              # Full 86-test suite (Linux or Colab)
+python -m pytest --ignore=tests/test_dedupe_spark.py --ignore=tests/test_error_analysis_spark.py --ignore=tests/test_live_processor_spark.py -q
+python pipeline/01_batch_train.py --config config/pipeline_config_colab.yaml --cache-dir /content/cache_40hubs
+python scripts/tune_gbt.py --config config/pipeline_config_colab.yaml --cache-dir /content/cache_40hubs
+python pipeline/04_error_analysis.py --config config/pipeline_config_colab.yaml  # 40-hub error tables
+python scripts/compute_final_insights.py                                         # Takeoff weather, monthly, corridor tables
+python scripts/compute_v3_tables.py                                              # Weather, weekday, 40-hub, stability, walkthrough, Nov 13 audit
+python benchmark/run_benchmark.py --config config/pipeline_config_colab.yaml     # Streaming benchmark
+python live/eval_live_vs_historical.py                                           # Live vs. 2024 summary (requires data/live_recordings)
+```
