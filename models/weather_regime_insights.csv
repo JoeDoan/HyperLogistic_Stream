@@ -1,5 +1,5 @@
-flight_category,n_flights,share_pct,mean_dep_delay,mean_arr_delay,mean_delta_delay,pct_early_gt_5,pct_late_gt_15,p90_delta_delay,mae_no_change,mae_gbt_takeoff_wx,mae_gbt_arrival_wx
-VFR,2682393,88.41,13.374,7.196,-6.179,58.23,5.94,10.0,11.998,9.639,9.61
-MVFR,208705,6.88,13.307,9.358,-3.949,51.29,8.51,14.0,11.997,10.515,10.501
-IFR,86917,2.86,16.991,15.482,-1.509,46.46,12.29,19.0,12.92,11.779,11.752
-LIFR,56178,1.85,15.446,13.273,-2.173,47.89,11.31,17.0,12.781,11.619,11.666
+flight_category,n_flights,share_pct,mean_dep_delay,mean_arr_delay,mean_delta_delay,pct_early_gt_5,pct_late_gt_15,p90_delta_delay,mae_no_change,mae_gbt_takeoff_wx,mae_gbt_arrival_wx,net_arr_delay_share_pct,pos_arr_delay_share_pct,n_severe_loss_gt_15,severe_loss_share_pct
+VFR,2682393,88.41,13.374,7.196,-6.179,58.23,5.94,10.0,11.998,9.639,9.61,82.68,86.37,159267,82.07
+MVFR,208705,6.88,13.307,9.358,-3.949,51.29,8.51,14.0,11.997,10.515,10.501,8.37,7.33,17763,9.15
+IFR,86917,2.86,16.991,15.482,-1.509,46.46,12.29,19.0,12.92,11.779,11.752,5.76,3.95,10679,5.5
+LIFR,56178,1.85,15.446,13.273,-2.173,47.89,11.31,17.0,12.781,11.619,11.666,3.19,2.34,6351,3.27

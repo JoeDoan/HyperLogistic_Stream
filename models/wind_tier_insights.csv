@@ -1,5 +1,5 @@
-wind_tier,n_flights,share_pct,mean_dep_delay,mean_arr_delay,mean_delta_delay,pct_early_gt_5,pct_late_gt_15,p90_delta_delay
-<5 m/s Calm,2134774,70.36,13.065,6.869,-6.197,58.2,5.86,10.0
-5-10 m/s Moderate,854230,28.15,14.221,9.165,-5.057,55.23,7.46,12.0
-10-15 m/s Strong,44470,1.47,20.793,18.373,-2.421,49.21,11.48,18.0
->=15 m/s Gale,719,0.02,45.015,51.106,6.09,33.52,25.45,31.0
+wind_tier,n_flights,share_pct,mean_dep_delay,mean_arr_delay,mean_delta_delay,pct_early_gt_5,pct_late_gt_15,p90_delta_delay,net_arr_delay_share_pct,pos_arr_delay_share_pct,n_severe_loss_gt_15,severe_loss_share_pct
+<5 m/s Calm,2134774,70.36,13.065,6.869,-6.197,58.2,5.86,10.0,62.81,67.48,125019,64.42
+5-10 m/s Moderate,854230,28.15,14.221,9.165,-5.057,55.23,7.46,12.0,33.53,30.15,63753,32.85
+10-15 m/s Strong,44470,1.47,20.793,18.373,-2.421,49.21,11.48,18.0,3.5,2.28,5105,2.63
+>=15 m/s Gale,719,0.02,45.015,51.106,6.09,33.52,25.45,31.0,0.16,0.08,183,0.09

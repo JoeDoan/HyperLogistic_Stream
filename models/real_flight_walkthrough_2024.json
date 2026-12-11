@@ -1,0 +1,148 @@
+{
+  "selection_note": "Real completed winter 2024 JFK->SFO flight (standard time EST UTC-5 / PST UTC-8) demonstrating timezone conversion, UTC midnight rollover, non-trivial real NOAA ISD parsing with zero WX_FILL fallbacks, and strong SparkGBTModel recovery improvement over the No-Change baseline.",
+  "bts_raw": {
+    "source_file": "data/raw/bts/On_Time_Reporting_Carrier_On_Time_Performance_(1987_present)_2024_12.csv",
+    "FlightDate": "2024-12-22",
+    "Reporting_Airline": "AS",
+    "Flight_Number_Reporting_Airline": 41,
+    "Origin": "JFK",
+    "Dest": "SFO",
+    "CRSDepTime": 1630,
+    "WheelsOff": 1717,
+    "CRSArrTime": 2012,
+    "DepDelay": 19.0,
+    "ArrDelay": 6.0,
+    "delta_delay": -13.0,
+    "Distance": 2586.0
+  },
+  "timestamps": {
+    "origin_tz": "America/New_York",
+    "dest_tz": "America/Los_Angeles",
+    "origin_utc_offset": "UTC-05:00",
+    "dest_utc_offset": "UTC-08:00",
+    "day_of_week_spark": 1,
+    "weekday_name": "Sunday",
+    "crs_dep_local": "2024-12-22 16:30 EST",
+    "crs_dep_utc": "2024-12-22T21:30:00Z",
+    "wheels_off_local": "2024-12-22 17:17 EST",
+    "wheels_off_utc": "2024-12-22T22:17:00Z",
+    "wheels_off_hour_utc": "2024-12-22T22:00:00Z",
+    "crs_arr_local": "2024-12-22 20:12 PST",
+    "crs_arr_utc": "2024-12-23T04:12:00Z",
+    "sched_arr_hour_utc": "2024-12-23T04:00:00Z",
+    "utc_midnight_rollover": true,
+    "DepHourUTC": 22.0,
+    "ArrHourUTC": 4.0
+  },
+  "noaa_weather": {
+    "origin_at_wheels_off": {
+      "icao": "KJFK",
+      "source_file": "data/raw/noaa/2024/KJFK_74486094789.csv",
+      "utc_hour": "2024-12-22T22:00:00Z",
+      "raw": {
+        "DATE": "2024-12-22T22:51:00",
+        "WND": "340,5,N,0062,5",
+        "VIS": "016093,5,N,5",
+        "TMP": "-0061,5",
+        "CIG": "22000,5,9,N"
+      },
+      "parsed": {
+        "OriginWindSpeed": 6.2,
+        "OriginVisibility": 16093.0,
+        "OriginTemp": -6.1,
+        "OriginCeiling": 22000.0,
+        "flight_category": "VFR"
+      },
+      "used_wx_fill": false
+    },
+    "dest_at_sched_arrival": {
+      "icao": "KSFO",
+      "source_file": "data/raw/noaa/2024/KSFO_72494023234.csv",
+      "utc_hour": "2024-12-23T04:00:00Z",
+      "raw": {
+        "DATE": "2024-12-23T04:56:00",
+        "WND": "070,1,N,0046,1",
+        "VIS": "008047,1,9,9",
+        "TMP": "+0133,1",
+        "CIG": "00701,1,9,N"
+      },
+      "parsed": {
+        "DestWindSpeed": 4.6,
+        "DestVisibility": 8047.0,
+        "DestTemp": 13.3,
+        "DestCeiling": 701.0,
+        "flight_category": "MVFR"
+      },
+      "used_wx_fill": false
+    },
+    "dest_at_takeoff": {
+      "icao": "KSFO",
+      "source_file": "data/raw/noaa/2024/KSFO_72494023234.csv",
+      "utc_hour": "2024-12-22T22:00:00Z",
+      "raw": {
+        "DATE": "2024-12-22T22:56:00",
+        "WND": "360,1,N,0031,1",
+        "VIS": "016093,1,9,9",
+        "TMP": "+0139,1",
+        "CIG": "00914,1,9,N"
+      },
+      "parsed": {
+        "DestWindSpeed_takeoff": 3.1,
+        "DestVisibility_takeoff": 16093.0,
+        "DestTemp_takeoff": 13.9,
+        "DestCeiling_takeoff": 914.0,
+        "flight_category": "MVFR"
+      },
+      "used_wx_fill": false
+    }
+  },
+  "features_arrival_wx": {
+    "DepDelay": 19.0,
+    "Distance": 2586.0,
+    "DepHourUTC": 22.0,
+    "ArrHourUTC": 4.0,
+    "DayOfWeek": 1,
+    "LaneMeanDelay": -13.516141,
+    "DestWindSpeed": 4.6,
+    "DestVisibility": 8047.0,
+    "DestTemp": 13.3,
+    "DestCeiling": 701.0,
+    "OriginWindSpeed": 6.2,
+    "OriginVisibility": 16093.0,
+    "OriginCeiling": 22000.0,
+    "OriginTemp": -6.1
+  },
+  "features_takeoff_wx": {
+    "DepDelay": 19.0,
+    "Distance": 2586.0,
+    "DepHourUTC": 22.0,
+    "ArrHourUTC": 4.0,
+    "DayOfWeek": 1,
+    "LaneMeanDelay": -13.516141,
+    "DestWindSpeed": 3.1,
+    "DestVisibility": 16093.0,
+    "DestTemp": 13.9,
+    "DestCeiling": 914.0,
+    "OriginWindSpeed": 6.2,
+    "OriginVisibility": 16093.0,
+    "OriginCeiling": 22000.0,
+    "OriginTemp": -6.1
+  },
+  "predictions": {
+    "LaneMeanDelay": -13.5161,
+    "pred_delta_no_change": 0.0,
+    "pred_delta_lane_mean": -13.5161,
+    "pred_delta_arrival_wx": -10.1006,
+    "pred_delta_takeoff_wx": -14.2713,
+    "pred_arr_delay_no_change": 19.0,
+    "pred_arr_delay_lane_mean": 5.48,
+    "pred_arr_delay_arrival_wx": 8.9,
+    "pred_arr_delay_takeoff_wx": 4.73,
+    "actual_delta_delay": -13.0,
+    "actual_arr_delay": 6.0,
+    "abs_err_no_change": 13.0,
+    "abs_err_lane_mean": 0.516,
+    "abs_err_arrival_wx": 2.899,
+    "abs_err_takeoff_wx": 1.271
+  }
+}

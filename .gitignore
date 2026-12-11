@@ -57,11 +57,20 @@ benchmark/results/*.jsonl
 *.fls
 *.fdb_latexmk
 
-# Editor & IDE settings
+# Editor, Office lockfiles & IDE settings
 .vscode/
 .idea/
-docs/Phase 2/ENHANCED_IMPLEMENTATION_PLAN_STREAM.md
-docs/Phase 2/PROFESSOR_MEETING_SCRIPT.md
+~$*
+
+# Local drafts, legacy pre-40-hub docs, generated EDA plots, and optional notebooks
+docs/Phase 2/
+docs/Midterm/
+docs/poster/
+docs/Final/
+reports/figures/*.png
+notebooks/02_colab_pipeline.ipynb
+CS5540_HyperLogistics_Project_Summary.md
+scripts/build_notebook.py
 
 # Demo video assets and script
 docs/DEMO_VIDEO_SCRIPT.md
